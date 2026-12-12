@@ -1,6 +1,44 @@
-# CS-370 AI: OEL + Semester Project
+# CS-370 AI: Autonomous Delivery Agent (OEL) + Smart City Delivery Control Tower (Project)
 
-- OEL: Autonomous Delivery Agent (modelling and route planning)
-- Semester project: Smart City Delivery Control Tower
+Group instance `6a5c84de` (CMS IDs 510557, 506616, 509042). One repository for both, because the
+project must reuse the OEL code: the shared code lives in `delivery/`, and `run_all.py` has an `oel` and a
+`project` part.
 
-Brief PDFs and `oel_instance.py` (instance generator) are included for reference.
+## Setup
+
+```
+python -m venv .venv
+.venv\Scripts\activate          # Windows  (source .venv/bin/activate on macOS/Linux)
+pip install -r requirements.txt
+```
+
+## Reproduce everything
+
+```
+python run_all.py          # OEL + project
+python run_all.py oel      # OEL only
+```
+
+Outputs go to `results/oel/` (and later `results/project/`). Every table, figure and console line
+carries the member stamp from `members.py`.
+
+## Changing a parameter at the viva
+
+Edit `OVERRIDES` at the top of `run_all.py`, for example
+`{"terrain_cost": {"mud": 9}}`, `{"delivery_stops": [[15, 1], [21, 17], [0, 2]]}` or `{"fog_radius": 3}`,
+then rerun.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `oel_instance.py` | Instance generator from the instructor (unchanged) |
+| `members.py` | Member names and CMS IDs, used for the stamp. **Replace placeholder names before submission.** |
+| `delivery/instance.py` | Loads the city, adds our twist settings (tunnels, fog radius), applies overrides |
+| `delivery/costmap.py` | Vectorised and loop cost maps, benchmark (Part A.1) |
+| `delivery/reflex.py` | Simple reflex agent used to show its failure (Part A.4) |
+| `delivery/viz.py` | Stamped map and route plots |
+| `docs/partA_modelling.md` | Part A write-up: PEAS, environment, agent type |
+| `instance.json` | Output of `python oel_instance.py --project 510557 506616 509042` |
+
+Briefs: the two PDFs in the root.
