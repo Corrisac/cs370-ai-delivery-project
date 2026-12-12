@@ -1,7 +1,9 @@
 """Reproduce every table and figure.
 
     python run_all.py            # everything (OEL + project)
-    python run_all.py oel        # OEL only
+    python run_all.py oel        # OEL only (about 3-4 minutes)
+    python run_all.py viva       # OEL Parts A and B on our city only (under a minute),
+                                 # for rerunning after a live parameter change
 
 Viva parameter changes go in OVERRIDES, for example
     OVERRIDES = {"terrain_cost": {"mud": 9}, "delivery_stops": [[15, 1], [21, 17], [0, 1]]}
@@ -20,6 +22,7 @@ from delivery.costmap import cost_map_vectorised, benchmark
 from delivery.reflex import run_reflex, all_tie_break_orders
 from delivery.viz import plot_city, stamp_figure
 from delivery import partb as B
+from delivery import partc as C
 
 OVERRIDES = {}
 
@@ -32,7 +35,8 @@ def say(*msg):
 
 def save_table(df, name, out_dir):
     df.to_csv(out_dir / f"{name}.csv", index=False)
-    (out_dir / f"{name}.md").write_text(f"{STAMP}\n\n{df.to_markdown(index=False, floatfmt='.3f')}\n")
+    (out_dir / f"{name}.md").write_text(f"{STAMP}\n\n{df.to_markdown(index=False, floatfmt='.3f')}\n",
+                                        encoding="utf-8")
     say(f"{name}:\n{df.to_string(index=False, float_format=lambda v: f'{v:.3f}')}")
 
 
@@ -134,15 +138,69 @@ def oel_part_b(city):
     save_table(B.melt_effect(city), "B_melt_effect", OEL_OUT)
 
 
+def ci_bar_chart(summary, label_col, metrics, titles, out, log=()):
+    """One panel per metric: mean with 95% CI error bars."""
+    fig, axes = plt.subplots(1, len(metrics), figsize=(4.2 * len(metrics), 4.6))
+    for ax, m, title in zip(axes, metrics, titles):
+        s = summary.dropna(subset=[m])
+        ax.bar(range(len(s)), s[m], yerr=s[f"{m} ±95%"].fillna(0), capsize=4,
+               color="#5c8dd6", edgecolor="black", lw=0.5)
+        ax.set_xticks(range(len(s)))
+        ax.set_xticklabels(s[label_col], rotation=40, ha="right", fontsize=8)
+        ax.set_title(title, fontsize=10)
+        if m in log:
+            ax.set_yscale("log")
+        ax.grid(axis="y", alpha=0.3)
+    stamp_figure(fig)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+
+
+def oel_part_c(city):
+    say(f"=== OEL Part C: our city + {C.N_SCENARIOS} seeded scenarios, mean ± 95% CI ===")
+    cities = C.scenario_cities(city)
+    scen = pd.DataFrame([{"scenario": lbl, "instance_id": c.instance_id, "grid": f"{c.n}x{c.n}",
+                          "stops": len(c.stops), "terrain_cost": str(c.terrain_cost),
+                          "start": str(c.start), "tunnels": str(c.tunnels)} for lbl, c in cities])
+    save_table(scen, "C_scenarios", OEL_OUT)
+
+    metrics = ["path_cost", "cost_vs_optimal", "nodes_expanded", "runtime_ms", "peak_memory_kib"]
+    runs = C.run_algorithms(cities)
+    runs.to_csv(OEL_OUT / "C_algorithms_per_scenario.csv", index=False)
+    summary = C.summarise(runs, "algorithm", metrics)
+    save_table(summary, "C_algorithms_summary", OEL_OUT)
+    ci_bar_chart(summary, "algorithm", ["cost_vs_optimal", "nodes_expanded", "runtime_ms", "peak_memory_kib"],
+                 ["Path cost / optimal", "Nodes expanded (log)", "Runtime ms (log)", "Peak memory KiB (log)"],
+                 OEL_OUT / "C_algorithms_ci.png", log=("nodes_expanded", "runtime_ms", "peak_memory_kib"))
+
+    h_runs = C.run_heuristics(cities)
+    h_runs.to_csv(OEL_OUT / "C_heuristics_per_scenario.csv", index=False)
+    h_summary = C.summarise(h_runs, "heuristic", metrics[1:])
+    save_table(h_summary, "C_heuristics_summary", OEL_OUT)
+    ci_bar_chart(h_summary, "heuristic", ["nodes_expanded", "runtime_ms", "cost_vs_optimal"],
+                 ["A* nodes expanded", "A* runtime ms", "Path cost / optimal"],
+                 OEL_OUT / "C_heuristics_ci.png")
+
+    a_runs = C.run_heuristics(cities, variants="ablation")
+    a_runs.to_csv(OEL_OUT / "C_ablation_per_scenario.csv", index=False)
+    a_summary = C.summarise(a_runs, "heuristic", metrics[1:])
+    save_table(a_summary, "C_ablation_summary", OEL_OUT)
+    ci_bar_chart(a_summary, "heuristic", ["nodes_expanded", "cost_vs_optimal"],
+                 ["A* nodes expanded", "Path cost / optimal"], OEL_OUT / "C_ablation_ci.png")
+
+
 def main(parts):
     OEL_OUT.mkdir(parents=True, exist_ok=True)
     city = load_city(OVERRIDES)
-    if "oel" in parts:
+    if "oel" in parts or "viva" in parts:
         oel_part_a(city)
         oel_part_b(city)
-        # Part C is added here next.
+    if "oel" in parts:
+        oel_part_c(city)
     say(f"done; outputs in {OEL_OUT}/")
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")       # Windows consoles default to cp1252
     main(sys.argv[1:] or ["oel", "project"])

@@ -16,7 +16,8 @@ pip install -r requirements.txt
 
 ```
 python run_all.py          # OEL + project
-python run_all.py oel      # OEL only
+python run_all.py oel      # OEL only (about 4 minutes)
+python run_all.py viva     # OEL Parts A + B on our city only (about 35 s), for live changes
 ```
 
 Outputs go to `results/oel/` (and later `results/project/`). Every table, figure and console line
@@ -44,6 +45,8 @@ then rerun.
 | `delivery/checks.py` | True cost-to-go and admissibility/consistency checks |
 | `delivery/fog.py` | Fog agent: plans on its belief map and replans |
 | `delivery/partb.py` | Part B experiments |
+| `delivery/partc.py` | Part C: seeded scenarios, 95% confidence intervals |
+| `docs/partC_experiments.md` | Part C write-up: scenario results, heuristic comparison, ablation |
 | `docs/partA_modelling.md` | Part A write-up: PEAS, environment, agent type |
 | `docs/partB_search.md` | Part B write-up: formulation, heuristic proof, results |
 | `instance.json` | Output of `python oel_instance.py --project 510557 506616 509042` |
