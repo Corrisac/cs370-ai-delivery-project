@@ -1,0 +1,94 @@
+{
+  "oel_instance": {
+    "instance_id": "6a5c84de",
+    "grid_size": 22,
+    "terrain_cost": {
+      "road": 2,
+      "grass": 5,
+      "mud": 6,
+      "ford": 7
+    },
+    "obstacle_density": 0.196,
+    "start": [
+      10,
+      11
+    ],
+    "delivery_stops": [
+      [
+        15,
+        1
+      ],
+      [
+        21,
+        17
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "adversary": "interceptor",
+    "slip_probability": 0.27,
+    "adversary_search_depth": 5,
+    "twists": [
+      "teleport_tunnels",
+      "fog_partial_observability"
+    ]
+  },
+  "project_extension": {
+    "fleet_size": 5,
+    "vehicle_capacity": 7,
+    "vehicle_capabilities": [
+      [
+        "standard"
+      ],
+      [
+        "standard"
+      ],
+      [
+        "standard",
+        "cold_chain"
+      ],
+      [
+        "standard",
+        "hazmat"
+      ],
+      [
+        "standard",
+        "hazmat",
+        "cold_chain"
+      ]
+    ],
+    "special_parcel_classes": [
+      "hazmat",
+      "cold_chain"
+    ],
+    "parcels_per_day": 53,
+    "stress_test_parcels": 128,
+    "horizon_slots": 10,
+    "time_window_width_slots": 3,
+    "charging_bays": 1,
+    "bn_extra_causes": [
+      "public_event",
+      "vehicle_condition"
+    ],
+    "risk_lambda": 1.2,
+    "disruptions": [
+      {
+        "slot": 2,
+        "type": "rival_swarm",
+        "target": 3
+      },
+      {
+        "slot": 4,
+        "type": "vehicle_breakdown",
+        "target": 1
+      },
+      {
+        "slot": 7,
+        "type": "rush_parcel",
+        "target": 6
+      }
+    ]
+  }
+}
