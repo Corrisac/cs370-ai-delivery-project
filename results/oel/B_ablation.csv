@@ -1,0 +1,6 @@
+variant,admissible,consistent,mean_h_over_h_star,path_cost,nodes_expanded,runtime_ms
+PTM full,True,True,0.5022872835878152,242.0,1386,17.211399999723653
+PTM without tunnels,False,False,0.6336736646279427,242.0,948,8.711800000128278
+PTM without melt,True,True,0.42015375957419043,242.0,1607,19.60529999996652
+PTM without stop order,True,False,0.42196107235656044,242.0,1670,20.24889999984225
+PTM without melt and order,True,True,0.3447100886437119,242.0,1823,20.844399999987218

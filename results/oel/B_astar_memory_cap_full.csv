@@ -1,0 +1,7 @@
+memory_cap_nodes,A*_outcome,A*_cost,A*_expanded
+100,memory limit,,57
+250,memory limit,,151
+500,memory limit,,414
+1000,memory limit,,792
+1500,memory limit,,1211
+2500,solved,242.0,1386

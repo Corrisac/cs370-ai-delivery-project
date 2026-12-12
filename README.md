@@ -38,7 +38,14 @@ then rerun.
 | `delivery/costmap.py` | Vectorised and loop cost maps, benchmark (Part A.1) |
 | `delivery/reflex.py` | Simple reflex agent used to show its failure (Part A.4) |
 | `delivery/viz.py` | Stamped map and route plots |
+| `delivery/problem.py` | The delivery task as one search problem (state, actions, costs) |
+| `delivery/search.py` | BFS, UCS, DLS, IDS, Greedy, A* (from scratch) |
+| `delivery/heuristics.py` | Our PTM heuristic, baselines, inadmissible heuristic, ablation variants |
+| `delivery/checks.py` | True cost-to-go and admissibility/consistency checks |
+| `delivery/fog.py` | Fog agent: plans on its belief map and replans |
+| `delivery/partb.py` | Part B experiments |
 | `docs/partA_modelling.md` | Part A write-up: PEAS, environment, agent type |
+| `docs/partB_search.md` | Part B write-up: formulation, heuristic proof, results |
 | `instance.json` | Output of `python oel_instance.py --project 510557 506616 509042` |
 
 Briefs: the two PDFs in the root.

@@ -19,6 +19,7 @@ from delivery.instance import load_city
 from delivery.costmap import cost_map_vectorised, benchmark
 from delivery.reflex import run_reflex, all_tie_break_orders
 from delivery.viz import plot_city, stamp_figure
+from delivery import partb as B
 
 OVERRIDES = {}
 
@@ -75,12 +76,71 @@ def oel_part_a(city):
         f"{len(orders)} tie-break orders")
 
 
+def oel_part_b(city):
+    say("=== OEL Part B: search ===")
+    say(f"third twist: ice cream for {city.ice_cream_stop}, +{city.melt_penalty}/move until delivered")
+
+    # B.1 + B.2: all six algorithms on the one search problem
+    df, results = B.compare_algorithms(city)
+    save_table(df, "B_algorithms", OEL_OUT)
+    paths = {name: results[name].states for name in ("A* (PTM)", "BFS", "Greedy (PTM)")}
+    plot_city(city, paths={f"{n} (cost {results[n].cost:.0f})": p for n, p in paths.items()},
+              title="Routes found by A*, BFS and Greedy", out=OEL_OUT / "B_routes.png")
+
+    # B.3: our heuristic vs baselines, admissibility and consistency on every state/edge
+    df, h_star = B.compare_heuristics(city)
+    save_table(df, "B_heuristics", OEL_OUT)
+    save_table(B.ablation(city, h_star), "B_ablation", OEL_OUT)
+
+    # B.4: inadmissible heuristic -> worse plan
+    df, gap = B.inadmissible_gap(city)
+    save_table(df, "B_inadmissible_gap", OEL_OUT)
+    say(f"inadmissible heuristic: cost {gap['bad'].cost:.0f} vs optimal {gap['good'].cost:.0f} "
+        f"(gap {gap['gap']:.0f} = {gap['gap_pct']:.1f}%), "
+        f"{gap['bad'].expanded} vs {gap['good'].expanded} nodes expanded")
+    plot_city(city, paths={f"A* + PTM (cost {gap['good'].cost:.0f})": gap["good"].states,
+                           f"A* + inadmissible (cost {gap['bad'].cost:.0f})": gap["bad"].states},
+              title="Admissible vs inadmissible heuristic", out=OEL_OUT / "B_inadmissible_routes.png")
+
+    # B.5: IDS vs A* under a memory limit
+    df = B.ids_memory_study(city)
+    save_table(df, "B_ids_memory", OEL_OUT)
+    save_table(B.memory_cap_full_problem(city), "B_astar_memory_cap_full", OEL_OUT)
+    fig, ax = plt.subplots(1, 2, figsize=(10, 4))
+    ax[0].plot(df.depth_moves, df["A*_nodes_stored"], "o-", label="A* (PTM)")
+    ax[0].plot(df.depth_moves, df.IDS_nodes_stored, "s-", label="IDS")
+    ax[0].axhline(100, color="grey", ls="--", label="memory cap (100 nodes)")
+    ax[0].set(xlabel="solution depth (moves)", ylabel="max nodes stored", title="Memory")
+    ax[1].semilogy(df.depth_moves, df["A*_expanded"], "o-", label="A* (PTM)")
+    ax[1].semilogy(df.depth_moves, df.IDS_expanded, "s-", label="IDS")
+    ax[1].set(xlabel="solution depth (moves)", ylabel="nodes expanded (log)", title="Time")
+    for a in ax:
+        a.legend()
+        a.grid(alpha=0.3)
+    stamp_figure(fig)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(OEL_OUT / "B_ids_memory.png", dpi=150)
+    plt.close(fig)
+
+    # Twists in action: fog radius and melting ice cream
+    df, trails = B.fog_study()
+    save_table(df, "B_fog", OEL_OUT)
+    plot_city(city, paths={f"fog radius {city.fog_radius} (cost "
+                           f"{df.set_index('fog_radius').path_cost[city.fog_radius]:.0f})":
+                           trails[city.fog_radius],
+                           f"no fog / A* (cost {results['A* (PTM)'].cost:.0f})": results["A* (PTM)"].states},
+              title="Fog: route walked while exploring vs full-knowledge route",
+              out=OEL_OUT / "B_fog_route.png")
+    save_table(B.melt_effect(city), "B_melt_effect", OEL_OUT)
+
+
 def main(parts):
     OEL_OUT.mkdir(parents=True, exist_ok=True)
     city = load_city(OVERRIDES)
     if "oel" in parts:
         oel_part_a(city)
-        # Part B and C are added here as they are built.
+        oel_part_b(city)
+        # Part C is added here next.
     say(f"done; outputs in {OEL_OUT}/")
 
 

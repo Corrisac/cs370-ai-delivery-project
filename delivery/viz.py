@@ -22,8 +22,17 @@ def plot_city(city, paths=None, title="", out=None, highlight=None):
     fig, ax = plt.subplots(figsize=(7.5, 7.8))
     ax.imshow(city.grid + 1, cmap=ListedColormap(TERRAIN_COLOURS), vmin=0, vmax=4)
 
-    for (name, path), colour in zip(paths.items(), ["#d32f2f", "#7b1fa2", "#ef6c00", "#00838f"]):
-        ys, xs = zip(*path)
+    for k, ((name, path), colour) in enumerate(zip(paths.items(),
+                                                    ["#d32f2f", "#1565c0", "#ef6c00", "#00838f"])):
+        off = (k - (len(paths) - 1) / 2) * 0.12          # small offset so routes don't hide each other
+        xs, ys = [], []
+        for i, cell in enumerate(path):
+            r, c = cell[0], cell[1]
+            if i and abs(r - path[i - 1][0]) + abs(c - path[i - 1][1]) > 1:
+                xs.append(float("nan"))                  # tunnel jump: break the line
+                ys.append(float("nan"))
+            xs.append(c + off)
+            ys.append(r + off)
         ax.plot(xs, ys, "-", color=colour, lw=2.2, label=name, alpha=0.9)
 
     for i, (a, b) in enumerate(city.tunnels):
