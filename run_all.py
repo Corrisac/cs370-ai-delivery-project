@@ -39,6 +39,8 @@ def oel_part_a(city):
     say("=== OEL Part A: problem modelling ===")
     say(f"instance {city.instance_id}: {city.n}x{city.n}, start {city.start}, stops {city.stops}")
     say(f"twists: {city.twists}; tunnels {city.tunnels}; fog radius {city.fog_radius}")
+    say(f"third twist (melting ice cream): parcel for {city.ice_cream_stop}, "
+        f"+{city.melt_penalty} per move until delivered")
     plot_city(city, title=f"City {city.instance_id}: start, stops and tunnels",
               out=OEL_OUT / "A_city_map.png")
 

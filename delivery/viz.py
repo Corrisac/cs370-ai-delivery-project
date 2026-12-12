@@ -35,13 +35,16 @@ def plot_city(city, paths=None, title="", out=None, highlight=None):
     ax.text(city.start[1], city.start[0], "S", ha="center", va="center", fontweight="bold",
             color="white", bbox=dict(boxstyle="square,pad=0.2", fc="#1565c0", ec="none"))
     for i, s in enumerate(city.stops):
+        ice = s == city.ice_cream_stop          # third twist: pink = ice cream parcel
         ax.text(s[1], s[0], str(i + 1), ha="center", va="center", fontweight="bold",
-                color="black", bbox=dict(boxstyle="circle,pad=0.2", fc="#ffd600", ec="black"))
+                color="black", bbox=dict(boxstyle="circle,pad=0.2",
+                                         fc="#f48fb1" if ice else "#ffd600", ec="black"))
     for cell in highlight or []:
         ax.add_patch(plt.Rectangle((cell[1] - 0.5, cell[0] - 0.5), 1, 1,
                                    fill=False, ec="#d32f2f", lw=2.5))
 
-    legend = [Patch(fc=TERRAIN_COLOURS[0], label="blocked")] + [
+    legend = [Patch(fc="#f48fb1", ec="black", label="ice-cream stop")] + [
+        Patch(fc=TERRAIN_COLOURS[0], label="blocked")] + [
         Patch(fc=TERRAIN_COLOURS[i + 1], label=f"{t} ({city.terrain_cost[t]})")
         for i, t in enumerate(TERRAINS)]
     handles, _ = ax.get_legend_handles_labels()

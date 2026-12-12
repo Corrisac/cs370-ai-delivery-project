@@ -4,7 +4,11 @@ Member A (510557) | Member B (506616) | Member C (509042)
 
 Instance `6a5c84de`: 22x22 grid, 96 blocked cells (obstacle density 0.196), start (depot) at (10, 11),
 delivery stops (15, 1), (21, 17), (0, 1). Terrain cost of entering a cell: road 2, grass 5, mud 6, ford 7.
-Assigned twists: **teleport tunnels** and **fog (partial observability)**.
+Assigned twists: **teleport tunnels** and **fog (partial observability)**. Third twist (ours):
+**melting ice cream**.
+
+The brief says 4-6 stops, but the generator draws 3-6 and gave us 3. We keep the generated instance
+as is; all code works for any number of stops.
 
 All numbers below come from `python run_all.py oel` (outputs in `results/oel/`).
 
@@ -14,9 +18,10 @@ All numbers below come from `python run_all.py oel` (outputs in `results/oel/`).
 |---|---|---|
 | Teleport tunnels | 2 two-way tunnels, placed deterministically from the instance id: T1 (18, 2) <-> (12, 18), T2 (15, 6) <-> (20, 13). Standing on one end, the agent may jump to the other end for a fixed cost of 3. Ends are at least n/2 = 11 cells apart (Manhattan). The tunnel network is known in advance (like a metro map). | **Transition model**: adds non-local edges, so grid distance is no longer a lower bound on cost. Heuristics must account for tunnels to stay admissible. |
 | Fog | The agent only observes cells within Chebyshev distance 2 (a 5x5 window). Cells it has not seen are unknown. | **State**: the agent must carry a memory of the cells revealed so far. It plans on its belief map, assuming unknown cells are free road (cheapest, so the plan stays optimistic), and replans when it sees an obstacle or a costlier terrain. |
+| Melting ice cream (third twist, ours) | The parcel for stop 3 at (0, 1), the stop farthest from the depot, is ice cream. Every move or tunnel jump made while it is still in the van costs +1 extra (it is melting). | **Cost function**: the cost of a move depends on whether the ice cream is delivered yet, which the state already records. The cheapest *order* of stops changes: going to the far stop first is now rewarded, against the usual "nearest first" route. The heuristic must include this penalty to stay informative and admissible. |
 
-Both values are parameters (`fog_radius`, `tunnel_cost`, `tunnels` in `OVERRIDES` of `run_all.py`), so a
-live change at the viva is one line.
+All settings are parameters (`fog_radius`, `tunnel_cost`, `tunnels`, `ice_cream_stop`, `melt_penalty`
+in `OVERRIDES` of `run_all.py`), so a live change at the viva is one line.
 
 ## A.1 Cost map: vectorised vs loop
 
@@ -39,8 +44,8 @@ every time the risk costs change in the project.
 
 | | Description |
 |---|---|
-| **Performance** | All 3 parcels delivered; total path cost (terrain cost of every cell entered + 3 per tunnel jump) as low as possible; no move into a blocked cell or off the grid; few replans caused by fog surprises; planning time and memory within limits. |
-| **Environment** | 22x22 grid city with four terrain types and blocked cells; the depot (start); 3 delivery stops; 2 teleport tunnel pairs; fog that hides everything beyond 2 cells. |
+| **Performance** | All 3 parcels delivered; total path cost (terrain cost of every cell entered + 3 per tunnel jump + 1 per move while the ice cream is undelivered) as low as possible; no move into a blocked cell or off the grid; few replans caused by fog surprises; planning time and memory within limits. |
+| **Environment** | 22x22 grid city with four terrain types and blocked cells; the depot (start); 3 delivery stops, one of them for a melting ice-cream parcel; 2 teleport tunnel pairs; fog that hides everything beyond 2 cells. |
 | **Actuators** | Move N, S, E or W by one cell; enter a tunnel (jump to the other end); drop off a parcel at a stop. |
 | **Sensors** | Own position (GPS); a short-range scanner showing the terrain, obstacles and tunnel ends within radius 2; the list of delivered and undelivered parcels. |
 
@@ -89,10 +94,15 @@ percept alone does not say which of several equal-looking moves leads somewhere,
 agent cannot notice it is repeating itself. A model-based agent that remembers the map and plans with
 search does not have this problem.
 
-## Third twist (to propose to the instructor)
+## Third twist: melting ice cream (paragraph for the instructor)
 
-Suggested: **Ford weight limit.** A vehicle carrying more than 1 parcel cannot cross ford cells (the
-crossing is too deep when loaded). Since parcels leave the van one by one, fords become usable only late
-in the route. This adds the current load to the state (the delivered set already determines it) and
-changes which moves are legal, so the order in which stops are served affects the route cost. It is cheap
-to implement and unlikely to clash with other groups' twists. **Needs instructor approval before use.**
+One of our parcels is ice cream, for the stop farthest from the depot, (0, 1). While it is still in the van
+it melts: every move or tunnel jump made before it is delivered costs one extra unit on top of the terrain
+cost. This changes the cost function, because the same move costs more or less depending on whether the
+ice cream has been delivered, which the search state already tracks through the set of delivered parcels.
+It also changes the best plan: the cheapest route no longer simply visits the nearest stop first, because
+carrying the ice cream around makes every step more expensive. Our heuristic includes a lower bound on the
+remaining melting cost so it stays admissible. The affected stop and the penalty are parameters that can be
+changed at the viva.
+
+**Status: chosen by the group, waiting for instructor approval.**

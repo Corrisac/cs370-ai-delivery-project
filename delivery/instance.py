@@ -19,6 +19,7 @@ BLOCKED = -1          # values 0..3 index TERRAINS = road, grass, mud, ford
 DEFAULT_FOG_RADIUS = 2      # agent sees cells within Chebyshev distance 2 (a 5x5 window)
 DEFAULT_TUNNEL_PAIRS = 2    # number of two-way teleport tunnels
 DEFAULT_TUNNEL_COST = 3     # cost of one jump through a tunnel
+DEFAULT_MELT_PENALTY = 1    # third twist: extra cost per move while the ice cream is undelivered
 
 
 @dataclass
@@ -35,11 +36,17 @@ class City:
     fog_radius: int = DEFAULT_FOG_RADIUS
     tunnel_cost: int = DEFAULT_TUNNEL_COST
     tunnels: list = field(default_factory=list)   # list of ((r1, c1), (r2, c2))
+    ice_cream_stop: tuple = None     # third twist: the stop whose parcel is ice cream
+    melt_penalty: int = DEFAULT_MELT_PENALTY
     project: dict = field(default_factory=dict)
 
     @property
     def n(self):
         return self.grid.shape[0]
+
+    def melt_cost(self, delivered):
+        """Extra cost of one move (or tunnel jump) given the stops already delivered."""
+        return 0 if self.ice_cream_stop in delivered else self.melt_penalty
 
     def is_free(self, r, c):
         return 0 <= r < self.n and 0 <= c < self.n and self.grid[r, c] != BLOCKED
@@ -97,10 +104,16 @@ def load_city(overrides=None, cms_ids=CMS_IDS):
         slip_probability=inst["slip_probability"], tunnels=tunnels,
         project=make_project_extension(cms_ids),
     )
-    for key, value in overrides.items():          # e.g. fog_radius, tunnel_cost
+    # Ice cream goes to the stop farthest (Manhattan) from the depot by default,
+    # so "deliver it first" and "do the near stops first" genuinely compete.
+    city.ice_cream_stop = max(city.stops, key=lambda s: abs(s[0] - start[0]) + abs(s[1] - start[1]))
+
+    for key, value in overrides.items():          # e.g. fog_radius, tunnel_cost, melt_penalty
         if not hasattr(city, key):
             raise KeyError(f"unknown override: {key}")
-        setattr(city, key, value)
+        setattr(city, key, tuple(value) if key == "ice_cream_stop" else value)
+    if city.ice_cream_stop not in city.stops:
+        raise ValueError(f"ice_cream_stop {city.ice_cream_stop} is not a delivery stop")
 
     for cell in (city.start, *city.stops):
         if not city.is_free(*cell):
