@@ -18,8 +18,9 @@ pip install -r requirements.txt
 python run_all.py          # OEL + project
 python run_all.py oel      # OEL only (about 4 minutes)
 python run_all.py viva     # OEL Parts A + B on our city only (about 35 s), for live changes
-python run_all.py project  # semester project tasks (Task 1 so far)
+python run_all.py project  # semester project tasks (Tasks 1-2 so far, about 8 minutes)
 python run_all.py task1    # project Task 1 only: rival game (about 2 minutes)
+python run_all.py task2    # project Task 2 only: fleet scheduling CSP (about 5 minutes)
 ```
 
 Outputs go to `results/oel/` and `results/project/`. Every table, figure and console line
@@ -55,6 +56,9 @@ For the project, add for example `{"slip_probability": 0.4}` or `{"adversary_sea
 | `delivery/rival.py` | Task 1: van vs interceptor game, Minimax, Alpha-Beta, evaluation function |
 | `delivery/task1.py` | Task 1 experiments: nodes per depth, weight tuning, 60 games per policy |
 | `docs/project_task1_rival.md` | Task 1 write-up |
+| `delivery/fleet.py` | Task 2: day generator, CSP model, backtracking (MRV, FC), min-conflicts |
+| `delivery/task2.py` | Task 2 experiments: 5 solvers on 10 daily and 10 stress days |
+| `docs/project_task2_fleet.md` | Task 2 write-up |
 | `instance.json` | Output of `python oel_instance.py --project 510557 506616 509042` |
 
 Briefs: the two PDFs in the root.
