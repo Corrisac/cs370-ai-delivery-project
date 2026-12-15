@@ -4,3 +4,4 @@ __pycache__/
 grid_*.npy
 .claude/
 .env
+node_modules/
