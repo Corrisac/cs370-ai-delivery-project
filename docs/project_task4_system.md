@@ -144,26 +144,45 @@ invented value):
   and the check blocked both before execution. In test 9 it also *invented* slot 0, because the request gives no
   slot; the check caught the van but cannot know the slot was made up. **This is not a fair result:** its keyword
   rules were written while looking at these 10 requests. It is the offline fallback, not a benchmark.
-* **Groq LLM:** *to be run once a GROQ_API_KEY is set.* `python run_all.py task4` then adds its rows to the same
-  table. What to record from it:
-  * every wrong tool;
-  * every value not in the request (an invented slot, zone "east", stop 5 passed through);
-  * every call the check blocked.
+* **Groq LLM (`openai/gpt-oss-120b`, temperature 0).** Preliminary runs on 15 December 2026. The final table
+  needs a rerun once the free tier's daily request limit resets; until then `T4_dispatcher_tests` holds the rule
+  rows only, and `run_all.py` skips the LLM when Groq refuses rather than recording failures.
+  * **Prompt v1** (first system prompt): every tool and value right, **but in test 3 it filled in
+    `public_event: false` and `vehicle_worn: false`**, which the request never said. That changed the answer from
+    P(delay) = 0.391 to 0.225, understating the risk by 42%. The argument check cannot catch this: the values are
+    legal, just unasked for. The test judge now flags such *assumed* values separately from invented ones.
+  * **Prompt v2** adds one rule: leave out every optional parameter the user did not mention, since an omitted
+    condition is averaged over. It scored 10/10 with no assumed values, and refused tests 9 and 10 in plain words
+    ("our fleet only includes vans 0-4").
+  * In one v1 run the model sent `stops` as a string instead of a list; Groq's own schema check rejected it with
+    HTTP 400. The dispatcher now treats that like a blocked call: it logs it and tells the model, which may retry.
+  * Other models on the same key (one contaminated run, shown only as a hint): `gpt-oss-20b` chose the right tools
+    but assumed values twice even with prompt v2; `qwen3.8-27b` hit the free tier's request-size limit on most
+    tests and dropped the public event in test 4.
+* **Rate limits.** The free tier limits requests per minute and per day. The dispatcher waits and retries when Groq
+  asks it to; when the daily limit of gpt-oss-120b is used up, the **dashboard** switches to `gpt-oss-20b` (same
+  family, separate quota) and shows which model answered. The tests never switch models.
 
 ## 4. Dashboard (`streamlit run dashboard.py`)
 
-The group stamp is on every tab and in the sidebar. Choose a day (0–99) and a configuration.
+A dark "control room" design: one surface, warm ink, one lime accent for controls. Data colours are the five
+validated categorical hues for vans (colour-blind checked on the dark surface); rivals use the critical red with
+a diamond shape and an "R" label, so no identity rests on colour alone. The group stamp is in the header and the
+footer of every tab. Choose a day (0–99) and a configuration at the top; five headline numbers compare it with C0
+on the same day.
 
 | Tab | Shows |
 |---|---|
-| Day & map | on-time, late/undelivered, route cost, interceptions, slips; the day's disruptions and which scheduler solved each re-plan; a slot slider with the city map, every van's route that slot and the rival tracks; the slot's weather, rush hour, events and tunnel state |
-| Schedule | vans × slots chart (parcels and route cost per trip, charging slots, tunnel-maintenance slots); a table of every parcel with its window, delivery slot and on-time flag |
-| Risk | choose weather / rush / event zone / vehicle: P(delay) and the cost multiplier per zone, a map of the multiplier, and the explaining-away numbers |
-| Rival game | any Task 1 game (seed, policy) replayed on the map, with slips boxed |
-| Dispatcher | type a request or pick one of the 10 tests; shows each tool call, its arguments, whether the check blocked it, the result and the answer |
-| Compare C0/C1/C2 | the 10-day table, the paired differences and the chart |
+| 01 Live map | an animated, step-by-step replay of the day: every van's trail, rivals, slips, drops and catches as they happen; play/pause (space), scrubber, a 10-slot timeline with disruption marks; per-slot weather, rush, events, tunnels, alerts and trip timing against the 240-unit slot; hover any cell for terrain and zone |
+| 02 Schedule | vans × slots grid (trips with parcels, cost and timing bar; charging; broken-down van; tunnel-maintenance slots), deliveries per slot (on time / late), every parcel |
+| 03 Risk | weather / rush / event zone / vehicle switches: P(delay) and multiplier per zone as a heat map and bars, plus the explaining-away example |
+| 04 Rival | any Task 1 game replayed on the same animated map |
+| 05 Dispatcher | the 10 test requests as one-click prompts; each answer shows the tool, the checked arguments, any block, the result and the reply |
+| 06 Evidence | C0/C1/C2 means with 95% intervals, paired differences against zero, and the dispatcher scorecard |
 
-We checked it in a browser: all six tabs render with no exceptions, and the dispatcher handled test 5 end to end.
+The replay comes from frames recorded during the simulation (`run_day(record=True)`); recording does not change
+any result. We checked every tab in a browser at 1024 and 1440 px wide with no exceptions, and sent a live request
+through the LLM from the dashboard.
 
 ## 5. Limitations
 

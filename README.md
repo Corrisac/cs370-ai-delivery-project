@@ -38,8 +38,9 @@ Create a free key at console.groq.com, then put it in a file named `.env` in the
 GROQ_API_KEY=your-key-here
 ```
 
-Optionally set `GROQ_MODEL` (default `llama-3.3-70b-versatile`). Without a key the dashboard and
-`run_all.py` use the rule-based dispatcher.
+Optionally set `GROQ_MODEL` (default `openai/gpt-oss-120b`). When its free daily limit is used up, the
+dashboard switches to `openai/gpt-oss-20b`; the tests in `run_all.py` never switch and skip the LLM instead.
+Without a key both use the rule-based dispatcher.
 
 ## Changing a parameter at the viva
 
@@ -81,6 +82,8 @@ For the project, add for example `{"slip_probability": 0.4}` or `{"adversary_sea
 | `delivery/task4.py` | Task 4: C0/C1/C2 over 10 days with paired confidence intervals |
 | `delivery/dispatcher.py` | Task 4: the 4 tools, argument checks, Groq and rule dispatchers, the 10 tests |
 | `dashboard.py` | Streamlit dashboard: map, routes, schedule, risk, rival game, dispatcher |
+| `ui/` | dashboard design: theme CSS, the animated city map (`citymap.html`), HTML/SVG components |
+| `.streamlit/config.toml` | dashboard theme |
 | `docs/project_task4_system.md` | Task 4 write-up |
 | `instance.json` | Output of `python oel_instance.py --project 510557 506616 509042` |
 

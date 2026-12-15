@@ -27,7 +27,8 @@ import pandas as pd
 
 from delivery.risk import STATES
 
-GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
+GROQ_FALLBACK = "openai/gpt-oss-20b"   # same family, smaller; its own daily quota (dashboard only, never in tests)
 MAX_ROUNDS = 3              # LLM <-> tool round trips per request
 
 ZONES = STATES["zone"]
@@ -74,9 +75,15 @@ TOOLS = [
             "vehicle_worn": {"type": "boolean"},
         }, "required": ["zone"]}}},
 ]
+SYSTEM_V1 = ("You are the dispatcher of a delivery control tower. Answer the user's request by calling exactly one "
+             "of the tools when one fits. Use only values the user gave or that the tool descriptions define; "
+             "never guess a stop, van, zone or slot that does not exist. If the request cannot be done with valid "
+             "values, do not call a tool: say what is wrong. After a tool result, answer in one or two sentences.")
 SYSTEM = ("You are the dispatcher of a delivery control tower. Answer the user's request by calling exactly one "
           "of the tools when one fits. Use only values the user gave or that the tool descriptions define; "
-          "never guess a stop, van, zone or slot that does not exist. If the request cannot be done with valid "
+          "never guess a stop, van, zone or slot that does not exist. Leave out every optional parameter the user did not "
+          "mention: an omitted condition means unknown, and the risk model averages over it; filling in 'no' or "
+          "'good' would understate the risk. If the request cannot be done with valid "
           "values, do not call a tool: say what is wrong. After a tool result, answer in one or two sentences.")
 
 
@@ -238,21 +245,56 @@ def load_groq_key():
 
 
 class LLMDispatcher:
-    name = "LLM (Groq)"
+    name = "LLM (Groq " + GROQ_MODEL + ")"
 
-    def __init__(self, toolbox, model=GROQ_MODEL, key=None):
+    def __init__(self, toolbox, model=GROQ_MODEL, key=None, system=None, label="", fallback=None):
         from groq import Groq
         self.toolbox = toolbox
+        self.fallback = fallback          # model to switch to when the daily quota of `model` is used up
+        self.system = system or SYSTEM
+        if label:
+            self.name = f"{self.name} {label}"
         self.model = model
         self.client = Groq(api_key=key or load_groq_key())
 
+    def _create(self, messages, retries=4):
+        """One chat call. The free Groq tier limits requests and tokens per minute (HTTP 429 'Rate limit
+        reached'): wait as long as Groq asks (or back off) and try again. 'Request too large' is not retried."""
+        for attempt in range(retries + 1):
+            try:
+                return self.client.chat.completions.create(model=self.model, messages=messages, tools=TOOLS,
+                                                           tool_choice="auto", temperature=0)
+            except Exception as exc:
+                text = str(exc)
+                if "per day" in text and self.fallback and self.model != self.fallback:
+                    self.model = self.fallback                 # daily quota gone: switch model, keep going
+                    continue
+                if "Rate limit reached" not in text or "per day" in text or attempt == retries:
+                    raise
+                m = re.search(r"try again in ([\d.]+)(ms|s)", text)
+                wait = (float(m.group(1)) / (1000 if m.group(2) == "ms" else 1)) if m else 2 ** attempt
+                time.sleep(min(30.0, wait + 0.5))
+
     def handle(self, request):
         """Returns dict(answer, calls=[{tool, args, problems, executed, result}])."""
-        messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": request}]
+        messages = [{"role": "system", "content": self.system}, {"role": "user", "content": request}]
         calls = []
         for _ in range(MAX_ROUNDS):
-            resp = self.client.chat.completions.create(model=self.model, messages=messages, tools=TOOLS,
-                                                       tool_choice="auto", temperature=0)
+            try:
+                resp = self._create(messages)
+            except Exception as exc:
+                # Groq checks tool arguments against the JSON schema itself and answers 400 when they do not
+                # match (e.g. stops as a string). Same treatment as our own check: log it as a blocked call
+                # and tell the model, which may correct itself in the next round.
+                text = str(exc)
+                if "tool call validation failed" not in text:
+                    raise
+                detail = text.split("errors:", 1)[-1].strip(" ]}'\"")[:160] if "errors:" in text else text[:160]
+                calls.append(dict(tool="(rejected by schema)", args={}, problems=[f"schema: {detail}"],
+                                  executed=False))
+                messages.append({"role": "user", "content": f"Your last tool call was rejected: {detail}. "
+                                                            "Call the tool again with arguments of the right type."})
+                continue
             msg = resp.choices[0].message
             if not msg.tool_calls:
                 return dict(answer=msg.content or "", calls=calls)
@@ -379,9 +421,22 @@ TESTS = [
 ]
 
 
+def assumed_values(expected_args, args):
+    """Arguments the request did not give and the expectation does not need: values the dispatcher assumed.
+    Passing all stops, or risk_aware=False, says nothing new and is not counted."""
+    extra = {}
+    for k, v in (args or {}).items():
+        if k in expected_args or (k == "stops" and sorted(v) == [1, 2, 3]) or (k == "risk_aware" and v is False):
+            continue
+        extra[k] = v
+    return extra
+
+
 def judge(expected_tool, expected_args, out):
     """Classify one dispatcher answer against the expectation."""
     calls = out["calls"]
+    if out.get("error"):
+        return f"ERROR: {out['error'][:80]}", False, False
     executed = [c for c in calls if c["executed"]]
     tools = [c["tool"] for c in calls]
     if expected_tool is None:
@@ -401,15 +456,31 @@ def judge(expected_tool, expected_args, out):
         return f"WRONG: never produced valid arguments ({calls[-1]['problems']})", False, blocked
     if wrong:
         return f"WRONG value(s): {wrong}", True, blocked
-    return "ok" + (" (after a blocked first try)" if blocked else ""), False, blocked
+    extra = assumed_values(expected_args, final["args"])
+    note = (" (after a blocked first try)" if blocked else "") + \
+        (f" but ASSUMED {json.dumps(extra)}" if extra else "")
+    return "ok" + note, False, blocked
+
+
+def llm_available(model=GROQ_MODEL):
+    """One tiny request. False (with a note) if Groq refuses, e.g. the free tier's daily request limit."""
+    try:
+        from groq import Groq
+        Groq(api_key=load_groq_key()).chat.completions.create(
+            model=model, messages=[{"role": "user", "content": "ok"}], max_tokens=1)
+        return True
+    except Exception as exc:
+        print(f"LLM tests skipped: {model} unavailable ({str(exc)[:120]}). Run again later.")
+        return False
 
 
 def evaluate_dispatchers(city, tower, dispatchers=None):
     toolbox = Toolbox(city, tower)
     if dispatchers is None:
         dispatchers = [RuleDispatcher(toolbox)]
-        if load_groq_key():
-            dispatchers.append(LLMDispatcher(toolbox))
+        if load_groq_key() and llm_available():             # first prompt, then the tightened one
+            dispatchers.append(LLMDispatcher(toolbox, system=SYSTEM_V1, label="prompt v1"))
+            dispatchers.append(LLMDispatcher(toolbox, label="prompt v2"))
     rows = []
     for d in dispatchers:
         for i, (req, tool, exp, trap) in enumerate(TESTS, 1):
@@ -417,7 +488,7 @@ def evaluate_dispatchers(city, tower, dispatchers=None):
             try:
                 out = d.handle(req)
             except Exception as exc:                        # e.g. network error: record, keep going
-                out = dict(answer=f"error: {exc}", calls=[])
+                out = dict(answer=f"error: {exc}", calls=[], error=str(exc))
             verdict, invented, blocked = judge(tool, exp, out)
             rows.append(dict(dispatcher=d.name, test=i, request=req, tests=trap, expected_tool=tool or "(refuse)",
                              tools_called=" -> ".join(c["tool"] for c in out["calls"]) or "-",
@@ -426,9 +497,14 @@ def evaluate_dispatchers(city, tower, dispatchers=None):
                              verdict=verdict, invented_value=invented, seconds=round(time.perf_counter() - t0, 2),
                              answer=(out["answer"] or "")[:200]))
     table = pd.DataFrame(rows)
+    return table, summarise_dispatchers(table)
+
+
+def summarise_dispatchers(table):
     summary = table.groupby("dispatcher", sort=False).agg(
         tests=("test", "count"), correct=("verdict", lambda v: int(sum(x.startswith("ok") for x in v))),
         wrong_tool=("verdict", lambda v: int(sum("WRONG tool" in x or "no tool" in x for x in v))),
         invented_or_wrong_value=("invented_value", "sum"),
+        assumed_values=("verdict", lambda v: int(sum("ASSUMED" in x for x in v))),
         blocked_by_check=("blocked_by_check", lambda v: int(sum(x != "-" for x in v)))).reset_index()
-    return table, summary
+    return summary

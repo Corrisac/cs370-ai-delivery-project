@@ -199,6 +199,7 @@ class DayLog:
     deliveries: dict = field(default_factory=dict)       # pid -> (slot delivered, on time)
     rival_tracks: list = field(default_factory=list)     # per slot: list of rival paths
     events: list = field(default_factory=list)           # text lines
+    frames: list = field(default_factory=list)           # per slot (record only): step-by-step replay
 
     @property
     def on_time_rate(self):
@@ -340,6 +341,12 @@ class ControlTower:
             rest = [0] * len(rivals)
             tracks = [[r] for r in rivals]
             step = 0
+            frames, marks = [], []                             # replay for the dashboard (record only)
+
+            def snap():
+                if record:
+                    frames.append(dict(vans={v: a["pos"] for v, a in active.items()}, rivals=list(rivals)))
+            snap()
             while any(a["targets"] for a in active.values()):
                 step += 1
                 for v, a in active.items():
@@ -356,6 +363,8 @@ class ControlTower:
                         if others:
                             nxt = others[rng.integers(len(others))]
                             log.slips += 1
+                            if record:
+                                marks.append(dict(step=step, kind="slip", cell=nxt, van=v))
                     jump = abs(nxt[0] - a["pos"][0]) + abs(nxt[1] - a["pos"][1]) > 1
                     c = float(city.tunnel_cost) if jump else float(plain.cost_map[nxt])
                     mult = 1.0 if jump else world.travel[t][nxt] + (0.3 if world.worn[v] else 0.0)
@@ -369,6 +378,8 @@ class ControlTower:
                         if day.parcels[pid].cell == nxt and pid not in delivered:
                             slot_done = t + int(a["time"] // SLOT_TIME)
                             delivered[pid] = slot_done
+                            if record:
+                                marks.append(dict(step=step, kind="drop", cell=nxt, van=v))
                     if nxt == target:
                         a["targets"].pop(0)
                 # rivals move every second step (half speed), toward the nearest active van
@@ -391,9 +402,12 @@ class ControlTower:
                         if r == a["pos"]:
                             a["time"] += INTERCEPT_DELAY
                             log.interceptions += 1
+                            if record:
+                                marks.append(dict(step=step, kind="catch", cell=r, van=v))
                             rivals[k] = homes[k]               # the rival is sent back to its den
                             rest[k] = RIVAL_REST
                             tracks[k].append(rivals[k])
+                snap()
                 if step > 2000:
                     raise RuntimeError("trip did not finish")
             for v, a in active.items():
@@ -403,6 +417,7 @@ class ControlTower:
                                       time=a["time"], path=a["path"] if record else None))
             if record:
                 log.rival_tracks.append(tracks)
+                log.frames.append(dict(frames=frames, marks=marks))
 
         for p in day.parcels:
             if p.pid not in delivered:

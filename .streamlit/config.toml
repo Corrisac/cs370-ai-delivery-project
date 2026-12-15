@@ -1,0 +1,17 @@
+[theme]
+base = "dark"
+primaryColor = "#d4ff3a"
+backgroundColor = "#0b0c0e"
+secondaryBackgroundColor = "#15171b"
+textColor = "#ece9e2"
+font = "'Inter Tight', 'Segoe UI', system-ui, sans-serif"
+codeFont = "'JetBrains Mono', Consolas, monospace"
+borderColor = "#24272d"
+baseRadius = "10px"
+
+[client]
+toolbarMode = "minimal"
+showSidebarNavigation = false
+
+[browser]
+gatherUsageStats = false

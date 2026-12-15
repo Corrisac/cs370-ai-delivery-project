@@ -2,32 +2,30 @@
 
     streamlit run dashboard.py
 
-Shows the map, routes, schedule, risk values, rival and the dispatcher for any
-simulated day and configuration. Every screen carries the group stamp.
-The dispatcher uses Groq if GROQ_API_KEY is set (environment or .env), and the
-keyword rules otherwise.
+Live replay of any simulated day (map, routes, rivals, slips, disruptions), the
+fleet schedule, the risk network, a Task 1 rival game, the LLM dispatcher and
+the C0/C1/C2 evidence. The group stamp is in the header and the footer of
+every view. The dispatcher uses Groq if GROQ_API_KEY is set (environment or
+.env) and the keyword rules otherwise.
 """
-import json
-
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
-from members import STAMP
+from members import MEMBERS, STAMP
 from delivery.instance import load_city
-from delivery.control import ControlTower, CONFIGS, SLOT_TIME, slot_evidence
-from delivery.dispatcher import TESTS, Toolbox, make_dispatcher
-from delivery.risk import STATES, zone_grid
+from delivery.control import ControlTower, CONFIGS
+from delivery.dispatcher import TESTS, Toolbox, LLMDispatcher, RuleDispatcher, load_groq_key, GROQ_MODEL, GROQ_FALLBACK
+from delivery.risk import STATES
 from delivery.rival import RivalGame, play_game
-from delivery.viz import plot_city, schedule_chart, stamp_figure
+from ui import components as ui
 
-st.set_page_config(page_title="Delivery Control Tower", layout="wide")
+st.set_page_config(page_title="Delivery Control Tower", page_icon="◆", layout="wide",
+                   initial_sidebar_state="collapsed")
+st.markdown(f"<style>{ui.css()}</style>", unsafe_allow_html=True)
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner="Building the city, the CSP and the risk network…")
 def system():
     city = load_city()
     tower = ControlTower(city)
@@ -39,157 +37,193 @@ def rival_game():
     return RivalGame(system()[0])
 
 
-@st.cache_data(show_spinner="Simulating the day...")
+@st.cache_data(show_spinner="Simulating the day…")
 def day_log(config, day):
-    log = system()[1].run_day(config, day, record=True)
-    return dict(log=log)
+    return system()[1].run_day(config, day, record=True)
+
+
+@st.cache_data(show_spinner=False)
+def day_summary(config, day):
+    return system()[1].run_day(config, day)
+
+
+@st.cache_data(show_spinner="Replaying the game…")
+def game(seed, policy):
+    return play_game(rival_game(), seed, policy=policy, record=True)
 
 
 city, tower, toolbox = system()
-st.title("Smart City Delivery Control Tower")
-st.caption(STAMP)
+CONFIG_WORDS = {"C0": "C0 · OEL planner", "C1": "C1 · + CSP", "C2": "C2 · + risk-aware"}
+st.session_state.setdefault("day", 0)
+st.session_state.setdefault("config", "C2")
 
-with st.sidebar:
-    st.caption(STAMP)
-    st.header("Day")
-    day = st.number_input("simulated day", 0, 99, 0)
-    config = st.radio("configuration", CONFIGS, index=2,
-                      captions=["OEL planner only", "+ CSP scheduling", "+ risk-aware costs"])
-    st.markdown(f"**Instance** `{city.instance_id}` · {city.n}×{city.n} · fleet {city.project['fleet_size']} · "
-                f"λ = {city.project['risk_lambda']}")
-    st.markdown("**Disruptions**  \n" + "  \n".join(
-        f"slot {d['slot']}: {d['type']} ({d['target']})" for d in city.project["disruptions"]))
+# ------------------------------------------------------------------ header + day controls
+hero = st.empty()
+c1, c2, c3 = st.columns([1, 3.2, 2.6], gap="large")
+with c1:
+    st.number_input("Simulated day", 0, 99, key="day")
+with c2:
+    st.segmented_control("Configuration", CONFIGS, key="config", format_func=CONFIG_WORDS.get, selection_mode="single")
+with c3:
+    st.markdown(
+        '<div style="padding-top:1.55rem;font-family:var(--mono);font-size:.74rem;color:var(--ink3);line-height:1.6">'
+        "Same day number = same weather, events, delays, slips and rivals for every configuration.<br>"
+        "Scripted disruptions: " + " · ".join(
+            f"<span style='color:var(--ink2)'>slot {d['slot']} {d['type'].replace('_', ' ')}</span>"
+            for d in city.project["disruptions"]) + "</div>", unsafe_allow_html=True)
 
-log = day_log(config, int(day))["log"]
-tab_day, tab_sched, tab_risk, tab_rival, tab_disp, tab_cmp = st.tabs(
-    ["Day & map", "Schedule", "Risk", "Rival game", "Dispatcher", "Compare C0/C1/C2"])
+day = int(st.session_state.day)
+config = st.session_state.config or "C2"
+hero.markdown(ui.hero(city, MEMBERS, day, config), unsafe_allow_html=True)
+log = day_log(config, day)
+base = day_summary("C0", day) if config != "C0" else None
+st.markdown(ui.kpis(log, base), unsafe_allow_html=True)
 
-# ------------------------------------------------------------------ day & map
-with tab_day:
-    st.caption(STAMP)
-    c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("on time", f"{log.on_time}/{log.parcels} ({100 * log.on_time_rate:.0f}%)")
-    c2.metric("late / undelivered", f"{log.late} / {log.undelivered}")
-    c3.metric("route cost", f"{log.route_cost:.0f}")
-    c4.metric("rival interceptions", log.interceptions)
-    c5.metric("slips", log.slips)
-    st.write("**Events:** " + (" · ".join(log.events) or "none"))
-    st.write("**Schedulers used:** " + " · ".join(log.schedule_methods))
-    slot = st.slider("slot", 0, city.project["horizon_slots"] - 1, 4)
-    w = log.world
-    st.write(f"Slot {slot}: weather **{STATES['weather'][w.weather[slot]]}**, rush hour **{w.rush[slot]}**, "
-             f"events in **{[z for z, e in w.events[slot].items() if e] or 'no zone'}**, "
-             f"tunnels **{'closed' if slot in log.day_obj.tunnel_closed else 'open'}**")
-    trips = [t for t in log.trips if t["slot"] == slot]
-    paths = {f"van {t['van']} ({t['parcels']}p)": t["path"] for t in trips}
-    rivals = log.rival_tracks[slot] if slot < len(log.rival_tracks) else []
-    for k, tr in enumerate(rivals):
-        if len(paths) < 4:
-            paths[f"rival {k + 1}"] = tr
-    left, right = st.columns([3, 2])
-    with left:
-        fig = plot_city(city, dict(list(paths.items())[:4]), title=f"Day {day}, {config}, slot {slot}")
-        st.pyplot(fig)
-        plt.close(fig)
-    with right:
-        st.write("**Trips this slot**")
-        st.dataframe(pd.DataFrame([{k: v for k, v in t.items() if k != "path"} for t in trips]), hide_index=True)
-        st.write(f"A trip over {SLOT_TIME} time units spills into the next slot. "
-                 "The map shows up to 4 routes; rival tracks in the remaining colours.")
+tab_map, tab_sched, tab_risk, tab_rival, tab_disp, tab_cmp = st.tabs(
+    ["01 — Live map", "02 — Schedule", "03 — Risk", "04 — Rival", "05 — Dispatcher", "06 — Evidence"])
 
-# ------------------------------------------------------------------ schedule
+# ------------------------------------------------------------------ 01 live map
+with tab_map:
+    st.markdown(ui.heading("The day,", "step by step",
+                           "Every van with parcels leaves the depot, drives the tour the planner chose and comes back. "
+                           "Rivals chase the nearest van at half speed. Press play (or space), drag the scrubber, or click a slot. "
+                           "Hover any cell for its terrain and zone."), unsafe_allow_html=True)
+    components.html(ui.citymap(ui.day_payload(city, log, start_slot=2)), height=820, scrolling=False)
+    methods = " · ".join(m.split(": ")[-1] for m in log.schedule_methods)
+    st.markdown(
+        f'<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.8rem">'
+        f'<span class="ct-chip">schedules solved by: {methods}</span>'
+        f'<span class="ct-chip">reschedules {log.reschedules}</span>'
+        f'<span class="ct-chip">battery waits {log.battery_waits}</span>'
+        f'<span class="ct-chip">time lost to slow cells {log.delay_time:,.0f}</span></div>', unsafe_allow_html=True)
+
+# ------------------------------------------------------------------ 02 schedule
 with tab_sched:
-    st.caption(STAMP)
-    d = log.day_obj
-    rows = [dict(slot=t["slot"], vehicle=t["van"], parcels=t["parcels"], classes="", tour_cost=t["cost"])
-            for t in log.trips]
-    rows += [dict(slot=c, vehicle=v, parcels=0, classes="CHARGING", tour_cost=0.0)
-             for v, c in (log.charge or {}).items() if c is not None]
-    table = pd.DataFrame(rows)
-    if len(table):
-        fig = schedule_chart(d, table, f"Trips driven on day {day} ({config}); cell = parcels and route cost")
-        st.pyplot(fig)
-        plt.close(fig)
-    deliveries = pd.DataFrame([dict(parcel=pid, cell=str(d.parcels[pid].cell), cls=d.parcels[pid].cls,
-                                    window=str(d.original_windows[pid]), delivered_slot=s, on_time=ok)
-                               for pid, (s, ok) in log.deliveries.items()])
-    st.dataframe(deliveries, hide_index=True, height=300)
-
-# ------------------------------------------------------------------ risk
-with tab_risk:
-    st.caption(STAMP)
-    a, b, c, e = st.columns(4)
-    weather = a.selectbox("weather", ["(unknown)"] + STATES["weather"])
-    rush = b.selectbox("rush hour", ["(unknown)", "yes", "no"])
-    event_zone = c.selectbox("public event in", ["(none)"] + STATES["zone"])
-    worn = e.selectbox("vehicle", ["(unknown)", "good", "worn"])
-    ev = {k: v for k, v in (("weather", weather), ("rush_hour", rush), ("vehicle_condition", worn))
-          if not v.startswith("(")}
-    zev = {event_zone: {"public_event": "yes"}} if not event_zone.startswith("(") else None
-    cm, zr = tower.risk.risk_cost_map(ev, zev)
-    left, right = st.columns([2, 3])
+    st.markdown(ui.heading("Fleet schedule,", "as driven",
+                           "Vans × slots. Each tile is one trip: parcels, route cost, and a bar for its driving time against the "
+                           "240-unit slot (red where it spills into the next slot). Shaded columns are tunnel maintenance slots."),
+                unsafe_allow_html=True)
+    st.markdown(ui.schedule_grid(log, city), unsafe_allow_html=True)
+    st.markdown("<div style='height:1.6rem'></div>", unsafe_allow_html=True)
+    left, right = st.columns([1.15, 1], gap="large")
     with left:
-        st.dataframe(pd.DataFrame([dict(zone=z, p_delay=round(p, 3), cost_multiplier=round(1 + tower.risk.lam * p, 3))
-                                   for z, p in zr.items()]), hide_index=True)
-        st.write("Explaining away, P(van worn):")
-        st.write({"prior": round(tower.risk.query("vehicle_condition")["worn"], 3),
-                  "late": round(tower.risk.query("vehicle_condition", {"delay": "yes"})["worn"], 3),
-                  "late + jammed": round(tower.risk.query("vehicle_condition",
-                                                          {"delay": "yes", "congestion": "high"})["worn"], 3)})
+        st.markdown(ui.label("Deliveries per slot"), unsafe_allow_html=True)
+        st.markdown(ui.delivery_bars(log, log.day_obj.horizon), unsafe_allow_html=True)
     with right:
-        fig, ax = plt.subplots(figsize=(6, 5))
-        mult = np.full(cm.shape, np.nan)
-        zones = zone_grid(city)
-        for z, p in zr.items():
-            mult[zones == z] = 1 + tower.risk.lam * p
-        mult[~np.isfinite(cm)] = np.nan
-        im = ax.imshow(mult, cmap="Reds", vmin=1, vmax=1 + tower.risk.lam)
-        fig.colorbar(im, ax=ax, label="risk cost multiplier 1 + λ·P(delay)")
-        ax.set_title("Risk-aware cost multiplier per cell")
-        stamp_figure(fig)
-        st.pyplot(fig)
-        plt.close(fig)
+        st.markdown(ui.label("Every parcel"), unsafe_allow_html=True)
+        d = log.day_obj
+        parcels = pd.DataFrame([dict(parcel=pid, cell=f"({d.parcels[pid].cell[0]}, {d.parcels[pid].cell[1]})",
+                                     cls=d.parcels[pid].cls,
+                                     window=f"{d.original_windows[pid][0]}–{d.original_windows[pid][1]}",
+                                     slot=str(s) if s is not None else "—", status="on time" if ok else ("late" if s is not None else "missed"))
+                                for pid, (s, ok) in sorted(log.deliveries.items())])
+        st.dataframe(parcels, hide_index=True, height=280, use_container_width=True)
 
-# ------------------------------------------------------------------ rival game (Task 1)
+# ------------------------------------------------------------------ 03 risk
+with tab_risk:
+    st.markdown(ui.heading("Where delays", "are likely",
+                           "Exact inference on the Task 3 Bayesian network. Set what you know; anything left unknown is averaged "
+                           "over. The route planner multiplies each cell's cost by 1 + λ·P(delay)."), unsafe_allow_html=True)
+    a, b, c, e = st.columns([1.1, 1, 1.6, 1])
+    weather = a.segmented_control("Weather", ["unknown"] + STATES["weather"], default="unknown", key="rw")
+    rush = b.segmented_control("Rush hour", ["unknown", "yes", "no"], default="unknown", key="rr")
+    event_zone = c.segmented_control("Public event in", ["none"] + STATES["zone"], default="none", key="re",
+                                     format_func=lambda z: ui.ZONE_WORD.get(z, z))
+    worn = e.segmented_control("Vehicle", ["unknown", "good", "worn"], default="unknown", key="rv")
+    ev = {k: v for k, v in (("weather", weather), ("rush_hour", rush), ("vehicle_condition", worn))
+          if v and v != "unknown"}
+    zev = {event_zone: {"public_event": "yes"}} if event_zone and event_zone != "none" else None
+    _, zr = tower.risk.risk_cost_map(ev, zev)
+    left, right = st.columns([1.25, 1], gap="large")
+    with left:
+        st.markdown(ui.risk_map(city, zr, tower.risk.lam), unsafe_allow_html=True)
+    with right:
+        st.markdown(ui.label("P(delay) by zone"), unsafe_allow_html=True)
+        st.markdown(ui.risk_bars(zr, tower.risk.lam), unsafe_allow_html=True)
+        st.markdown("<div style='height:1.4rem'></div>" + ui.label("Explaining away · P(van is worn)"),
+                    unsafe_allow_html=True)
+        q = tower.risk.query
+        st.markdown(ui.story([
+            ("Prior", f"{100 * q('vehicle_condition')['worn']:.0f}%", "Before anything is seen."),
+            ("Trip was late", f"{100 * q('vehicle_condition', {'delay': 'yes'})['worn']:.0f}%",
+             "A worn van is one way to be late."),
+            ("…in a jam", f"{100 * q('vehicle_condition', {'delay': 'yes', 'congestion': 'high'})['worn']:.0f}%",
+             "Congestion explains the delay, so the van is cleared."),
+        ]), unsafe_allow_html=True)
+
+# ------------------------------------------------------------------ 04 rival game
 with tab_rival:
-    st.caption(STAMP)
-    seed = st.number_input("game seed", 0, 999, 1)
-    policy = st.radio("van policy", ["alphabeta", "minimax", "oel"], horizontal=True)
-    game = rival_game()
-    g = play_game(game, int(seed), policy=policy, record=True)
-    st.write(f"Result **{g.result}** after {g.turns} rounds · delivered {g.delivered}/3 · slips {g.slips} · "
-             f"searches {g.searches} · nodes {g.nodes}")
-    fig = plot_city(city, {"our van": g.van_path, "rival": g.rival_path},
-                    title=f"Task 1 game {seed}: {g.result} (slips boxed)", highlight=g.slip_cells)
-    st.pyplot(fig)
-    plt.close(fig)
+    st.markdown(ui.heading("One van,", "one rival",
+                           "Task 1. Our van plans with depth-5 Alpha-Beta (or Minimax, or the plain OEL route) against an "
+                           "interceptor that moves every second round. Slips are the 27% chance of stepping somewhere else."),
+                unsafe_allow_html=True)
+    a, b, _ = st.columns([1, 2.2, 2.4])
+    seed = a.number_input("Game seed", 0, 999, 1)
+    policy = b.segmented_control("Van policy", ["alphabeta", "minimax", "oel"], default="alphabeta", key="pol",
+                                 format_func={"alphabeta": "Alpha-Beta d=5", "minimax": "Minimax d=5",
+                                              "oel": "OEL route"}.get)
+    g = game(int(seed), policy or "alphabeta")
+    components.html(ui.citymap(ui.game_payload(city, g)), height=780, scrolling=False)
 
-# ------------------------------------------------------------------ dispatcher
+# ------------------------------------------------------------------ 05 dispatcher
 with tab_disp:
-    st.caption(STAMP)
-    disp = make_dispatcher(toolbox)
-    st.write(f"Dispatcher: **{disp.name}**" + ("" if disp.name.startswith("LLM") else
-             " (set GROQ_API_KEY in the environment or .env to use the LLM)"))
-    example = st.selectbox("example request", [""] + [t[0] for t in TESTS])
-    request = st.text_input("request", value=example)
-    if st.button("Send", type="primary") and request:
-        with st.spinner("Thinking..."):
-            out = disp.handle(request)
-        for c in out["calls"]:
-            ok = "✅ run" if c["executed"] else "⛔ blocked by the argument check"
-            st.write(f"**{c['tool']}** `{json.dumps(c['args'])}`: {ok}")
-            if c["problems"]:
-                st.warning("; ".join(c["problems"]))
-            if "result" in c:
-                st.json(c["result"])
-        st.info(out["answer"] or "(no answer)")
+    has_key = bool(load_groq_key())
+    st.markdown(ui.heading("Ask the", "dispatcher",
+                           "Plain-language requests go to an LLM that may call four tools: plan_route, simulate, reschedule, "
+                           "query_risk. Every argument is checked against the instance before a tool runs; a failed check "
+                           "blocks the call and is shown here."), unsafe_allow_html=True)
+    engines = ["LLM", "Rules"] if has_key else ["Rules"]
+    a, b = st.columns([1.4, 3])
+    engine = a.segmented_control("Engine", engines, default=engines[0], key="eng",
+                                 format_func={"LLM": f"LLM · {GROQ_MODEL.split('/')[-1]}", "Rules": "Rules · offline"}.get)
+    if not has_key:
+        b.markdown('<div class="ct-chip warn" style="margin-top:1.7rem">Set GROQ_API_KEY in .env to enable the LLM</div>',
+                   unsafe_allow_html=True)
+    pick = st.pills("Try one of the 10 test requests", [t[0] for t in TESTS], key="pick")
+    with st.form("ask", clear_on_submit=True, border=False):
+        f1, f2 = st.columns([6, 1])
+        text = f1.text_input("Request", value=pick or "", label_visibility="collapsed",
+                             placeholder="e.g. Van 1 just broke down at slot 4. Fix the schedule.")
+        sent = f2.form_submit_button("Send ↗", type="primary", use_container_width=True)
+    history = st.session_state.setdefault("history", [])
+    if sent and text.strip():
+        disp = LLMDispatcher(toolbox, fallback=GROQ_FALLBACK) if engine == "LLM" and has_key else RuleDispatcher(toolbox)
+        with st.spinner("Choosing a tool and checking its arguments…"):
+            try:
+                out = disp.handle(text.strip())
+            except Exception as exc:                       # network / quota: show it, keep the page alive
+                out = dict(answer=f"The LLM call failed ({exc.__class__.__name__}). Try the offline rules engine.",
+                           calls=[])
+        label_ = f"LLM · {disp.model.split('/')[-1]}" if isinstance(disp, LLMDispatcher) else "Rules · offline"
+        history.insert(0, dict(request=text.strip(), out=out, engine=label_))
+    for h in history[:6]:
+        st.markdown(ui.trace(h), unsafe_allow_html=True)
+    if not history:
+        st.markdown('<div class="ct-card" style="color:var(--ink2)">No requests yet. Pick a test above or type your own.</div>',
+                    unsafe_allow_html=True)
 
-# ------------------------------------------------------------------ compare
+# ------------------------------------------------------------------ 06 evidence
 with tab_cmp:
-    st.caption(STAMP)
+    st.markdown(ui.heading("Does each layer", "earn its place?",
+                           "C0, C1 and C2 on the same 10 days. Dots are means, lines 95% t-intervals. Below: paired differences "
+                           "on matched days; a filled square means the interval excludes zero."), unsafe_allow_html=True)
     try:
-        st.dataframe(pd.read_csv("results/project/T4_configs.csv"), hide_index=True)
-        st.dataframe(pd.read_csv("results/project/T4_paired_differences.csv"), hide_index=True)
-        st.image("results/project/T4_configs.png")
+        summary = pd.read_csv("results/project/T4_configs.csv")
+        diffs = pd.read_csv("results/project/T4_paired_differences.csv")
+        M = ["on_time_rate", "route_cost", "interceptions", "delay_time"]
+        T = ["On-time rate", "Route cost", "Rival interceptions", "Time lost to slow cells"]
+        st.markdown(ui.label("Means over 10 days") + ui.ci_dots(summary, M, T, [True, False, False, False]),
+                    unsafe_allow_html=True)
+        st.markdown("<div style='height:1.2rem'></div>" + ui.label("Paired differences") + ui.forest(diffs, M, T),
+                    unsafe_allow_html=True)
+        try:
+            ds = pd.read_csv("results/project/T4_dispatcher_summary.csv")
+            st.markdown("<div style='height:1.2rem'></div>" + ui.label("Dispatcher on the 10 test requests"),
+                        unsafe_allow_html=True)
+            st.markdown(ui.dispatcher_scores(ds), unsafe_allow_html=True)
+        except FileNotFoundError:
+            pass
     except FileNotFoundError:
-        st.write("Run `python run_all.py task4` to produce the comparison over 10 days.")
+        st.info("Run `python run_all.py task4` to produce the 10-day comparison.")
+
+st.markdown(ui.footer(STAMP), unsafe_allow_html=True)

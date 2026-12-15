@@ -423,8 +423,17 @@ def project_task4(city):
     plot_city(city, dict(list(paths.items())[:4]), title=f"Task 4: day 0, C2, slot {slot} (after van 1 broke down)",
               out=out / "T4_day0_slot4.png")
 
-    from delivery.dispatcher import evaluate_dispatchers
+    from delivery.dispatcher import evaluate_dispatchers, summarise_dispatchers
     table, summary_d = evaluate_dispatchers(city, tower)
+    old = out / "T4_dispatcher_tests.csv"
+    if not table.dispatcher.str.startswith("LLM").any() and old.exists():
+        # LLM unavailable today (no key or daily limit): keep the last complete LLM rows instead of losing them
+        prev = pd.read_csv(old)
+        llm = prev[prev.dispatcher.str.startswith("LLM")]
+        if len(llm) and not llm.verdict.str.startswith("ERROR").any():
+            say("keeping the previous LLM test rows")
+            table = pd.concat([table, llm], ignore_index=True)
+            summary_d = summarise_dispatchers(table)
     save_table(table, "T4_dispatcher_tests", out)
     save_table(summary_d, "T4_dispatcher_summary", out)
 
