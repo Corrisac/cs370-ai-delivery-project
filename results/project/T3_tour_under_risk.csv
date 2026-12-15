@@ -1,0 +1,3 @@
+route,cost_own_costs,stop_order,same_cells
+plain,242.0,2 1 3,True
+risk-aware,340.7391266921106,2 1 3,True

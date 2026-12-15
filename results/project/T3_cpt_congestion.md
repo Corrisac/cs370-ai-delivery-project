@@ -1,0 +1,52 @@
+Syed Muhammad Ali Jawwad (510557) | Muhammad Aashir Aslam (506616) | Ameer Usman (509042)
+
+| parents                                                        |   low |   medium |   high |
+|:---------------------------------------------------------------|------:|---------:|-------:|
+| zone=centre, rush_hour=no, weather=clear, public_event=no      | 0.811 |    0.188 |  0.001 |
+| zone=centre, rush_hour=no, weather=clear, public_event=yes     | 0.016 |    0.657 |  0.327 |
+| zone=centre, rush_hour=no, weather=rain, public_event=no       | 0.436 |    0.543 |  0.020 |
+| zone=centre, rush_hour=no, weather=rain, public_event=yes      | 0.006 |    0.297 |  0.697 |
+| zone=centre, rush_hour=no, weather=storm, public_event=no      | 0.128 |    0.795 |  0.077 |
+| zone=centre, rush_hour=no, weather=storm, public_event=yes     | 0.020 |    0.040 |  0.940 |
+| zone=centre, rush_hour=yes, weather=clear, public_event=no     | 0.122 |    0.752 |  0.127 |
+| zone=centre, rush_hour=yes, weather=clear, public_event=yes    | 0.008 |    0.070 |  0.922 |
+| zone=centre, rush_hour=yes, weather=rain, public_event=no      | 0.026 |    0.550 |  0.424 |
+| zone=centre, rush_hour=yes, weather=rain, public_event=yes     | 0.017 |    0.034 |  0.948 |
+| zone=centre, rush_hour=yes, weather=storm, public_event=no     | 0.016 |    0.219 |  0.766 |
+| zone=centre, rush_hour=yes, weather=storm, public_event=yes    | 0.042 |    0.042 |  0.917 |
+| zone=east_west, rush_hour=no, weather=clear, public_event=no   | 0.981 |    0.018 |  0.001 |
+| zone=east_west, rush_hour=no, weather=clear, public_event=yes  | 0.151 |    0.755 |  0.094 |
+| zone=east_west, rush_hour=no, weather=rain, public_event=no    | 0.870 |    0.128 |  0.002 |
+| zone=east_west, rush_hour=no, weather=rain, public_event=yes   | 0.057 |    0.514 |  0.429 |
+| zone=east_west, rush_hour=no, weather=storm, public_event=no   | 0.483 |    0.503 |  0.014 |
+| zone=east_west, rush_hour=no, weather=storm, public_event=yes  | 0.100 |    0.600 |  0.300 |
+| zone=east_west, rush_hour=yes, weather=clear, public_event=no  | 0.484 |    0.501 |  0.014 |
+| zone=east_west, rush_hour=yes, weather=clear, public_event=yes | 0.033 |    0.400 |  0.567 |
+| zone=east_west, rush_hour=yes, weather=rain, public_event=no   | 0.116 |    0.773 |  0.111 |
+| zone=east_west, rush_hour=yes, weather=rain, public_event=yes  | 0.071 |    0.071 |  0.857 |
+| zone=east_west, rush_hour=yes, weather=storm, public_event=no  | 0.030 |    0.660 |  0.310 |
+| zone=east_west, rush_hour=yes, weather=storm, public_event=yes | 0.167 |    0.167 |  0.667 |
+| zone=north, rush_hour=no, weather=clear, public_event=no       | 0.994 |    0.005 |  0.001 |
+| zone=north, rush_hour=no, weather=clear, public_event=yes      | 0.286 |    0.667 |  0.048 |
+| zone=north, rush_hour=no, weather=rain, public_event=no        | 0.941 |    0.057 |  0.002 |
+| zone=north, rush_hour=no, weather=rain, public_event=yes       | 0.045 |    0.818 |  0.136 |
+| zone=north, rush_hour=no, weather=storm, public_event=no       | 0.615 |    0.372 |  0.014 |
+| zone=north, rush_hour=no, weather=storm, public_event=yes      | 0.077 |    0.385 |  0.538 |
+| zone=north, rush_hour=yes, weather=clear, public_event=no      | 0.672 |    0.325 |  0.003 |
+| zone=north, rush_hour=yes, weather=clear, public_event=yes     | 0.038 |    0.462 |  0.500 |
+| zone=north, rush_hour=yes, weather=rain, public_event=no       | 0.238 |    0.701 |  0.061 |
+| zone=north, rush_hour=yes, weather=rain, public_event=yes      | 0.091 |    0.273 |  0.636 |
+| zone=north, rush_hour=yes, weather=storm, public_event=no      | 0.098 |    0.656 |  0.246 |
+| zone=north, rush_hour=yes, weather=storm, public_event=yes     | 0.143 |    0.143 |  0.714 |
+| zone=south, rush_hour=no, weather=clear, public_event=no       | 0.956 |    0.043 |  0.001 |
+| zone=south, rush_hour=no, weather=clear, public_event=yes      | 0.189 |    0.732 |  0.079 |
+| zone=south, rush_hour=no, weather=rain, public_event=no        | 0.827 |    0.170 |  0.002 |
+| zone=south, rush_hour=no, weather=rain, public_event=yes       | 0.023 |    0.682 |  0.295 |
+| zone=south, rush_hour=no, weather=storm, public_event=no       | 0.418 |    0.565 |  0.018 |
+| zone=south, rush_hour=no, weather=storm, public_event=yes      | 0.071 |    0.357 |  0.571 |
+| zone=south, rush_hour=yes, weather=clear, public_event=no      | 0.417 |    0.577 |  0.006 |
+| zone=south, rush_hour=yes, weather=clear, public_event=yes     | 0.037 |    0.333 |  0.630 |
+| zone=south, rush_hour=yes, weather=rain, public_event=no       | 0.114 |    0.778 |  0.108 |
+| zone=south, rush_hour=yes, weather=rain, public_event=yes      | 0.040 |    0.120 |  0.840 |
+| zone=south, rush_hour=yes, weather=storm, public_event=no      | 0.015 |    0.646 |  0.338 |
+| zone=south, rush_hour=yes, weather=storm, public_event=yes     | 0.091 |    0.091 |  0.818 |

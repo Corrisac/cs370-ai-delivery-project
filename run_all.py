@@ -6,7 +6,8 @@
                                  # for rerunning after a live parameter change
     python run_all.py project    # semester project tasks
     python run_all.py task1      # project Task 1 only (rival game, about 2 minutes)
-    python run_all.py task2      # project Task 2 only (fleet scheduling CSP)
+    python run_all.py task2      # project Task 2 only (fleet scheduling CSP, about 5 minutes)
+    python run_all.py task3      # project Task 3 only (Bayesian risk network, under a minute)
 
 Viva parameter changes go in OVERRIDES, for example
     OVERRIDES = {"terrain_cost": {"mud": 9}, "delivery_stops": [[15, 1], [21, 17], [0, 1]]}
@@ -30,6 +31,8 @@ from delivery import partc as C
 from delivery import task1 as T1
 from delivery.rival import RivalGame, play_game
 from delivery import task2 as T2
+from delivery import task3 as T3
+from delivery.risk import RiskModel, STATES as BN_STATES, PARENTS as BN_PARENTS, zone_of
 
 OVERRIDES = {}
 
@@ -337,6 +340,89 @@ def project_task2(city):
     plt.close(fig)
 
 
+def draw_network(risk, out):
+    """The Bayesian network graph, drawn by hand (no graph library)."""
+    pos = {"zone": (0.12, 0.86), "weather": (0.62, 0.9), "rush_hour": (0.9, 0.78),
+           "public_event": (0.1, 0.5), "vehicle_condition": (0.88, 0.42),
+           "congestion": (0.36, 0.5), "delay": (0.6, 0.12)}
+    extra = set(risk.city.project["bn_extra_causes"])
+    fig, ax = plt.subplots(figsize=(7.5, 5.2))
+    ax.set_xlim(-0.05, 1.05)
+    ax.set_ylim(0, 1.02)
+    boxes = {}
+    for node, (x, y) in pos.items():
+        colour = "#ffe0b2" if node in extra else "#ffcdd2" if node == "delay" else "#bbdefb"
+        boxes[node] = ax.text(x, y, f"{node}\n({'/'.join(BN_STATES[node])})", ha="center", va="center",
+                              fontsize=8.5, bbox=dict(boxstyle="round,pad=0.5", fc=colour, ec="#37474f"))
+    fig.canvas.draw()                                   # so the boxes have sizes for clipping the arrows
+    for node, parents in BN_PARENTS.items():
+        for p in parents:
+            ax.annotate("", xy=pos[node], xytext=pos[p],
+                        arrowprops=dict(arrowstyle="-|>", lw=1.4, color="#455a64", mutation_scale=14,
+                                        patchA=boxes[p].get_bbox_patch(), patchB=boxes[node].get_bbox_patch(),
+                                        shrinkA=3, shrinkB=3))
+    ax.text(0.02, 0.02, "orange = extra causes from our instance", fontsize=8, color="#e65100",
+            transform=ax.transAxes)
+    ax.axis("off")
+    ax.set_title(f"Task 3: delivery-risk Bayesian network ({len(BN_PARENTS)} nodes, "
+                 f"{sum(len(v) for v in BN_PARENTS.values())} edges)")
+    stamp_figure(fig)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+
+
+def project_task3(city):
+    say("=== Project Task 3: delivery risk (Bayesian network) ===")
+    out = PROJECT_OUT
+    risk = RiskModel(city)
+    say(f"simulator runs: {len(risk.data)}; lambda = {risk.lam}; delay rate in the runs "
+        f"{(risk.data.delay == 'yes').mean():.3f}; extra causes {city.project['bn_extra_causes']}")
+    risk.data.to_csv(out / "T3_simulator_runs.csv", index=False)
+    draw_network(risk, out / "T3_network.png")
+    cpts = T3.cpt_tables(risk)
+    cpts.to_csv(out / "T3_cpts.csv", index=False)
+    for node in ("weather", "rush_hour", "vehicle_condition", "public_event"):
+        save_table(cpts[cpts.node == node].drop(columns="node"), f"T3_cpt_{node}", out)
+    save_table(cpts[cpts.node == "delay"].drop(columns=["node", "true_p"]), "T3_cpt_delay", out)
+    cong = cpts[cpts.node == "congestion"].pivot_table(index="parents", columns="state", values="p")
+    save_table(cong.reset_index()[["parents", "low", "medium", "high"]], "T3_cpt_congestion", out)
+
+    save_table(T3.exact_queries(risk), "T3_exact_queries", out)
+    per, comp = T3.sampling_vs_exact(risk)
+    per.to_csv(out / "T3_sampling_runs.csv", index=False)
+    save_table(comp, "T3_sampling_vs_exact", out)
+    fig, ax = plt.subplots(figsize=(7, 4.2))
+    qs = list(dict.fromkeys(comp["query"]))
+    for k, (n, _) in enumerate(T3.SAMPLE_SIZES):
+        c = comp[comp.samples == n]
+        ax.bar([i + (k - 0.5) * 0.38 for i in range(len(qs))], c.mean_abs_error, 0.38,
+               label=f"{n:,} samples", edgecolor="black", lw=0.4)
+    ax.set_xticks(range(len(qs)))
+    ax.set_xticklabels(qs)
+    ax.set_yscale("log")
+    ax.set_ylabel("mean |estimate - exact|")
+    ax.set_title("Task 3: our rejection sampling vs exact inference")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.3)
+    stamp_figure(fig)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(out / "T3_sampling_error.png", dpi=150)
+    plt.close(fig)
+
+    save_table(T3.scenario_risks(risk), "T3_zone_risk", out)
+    legs, tours, info = T3.route_change(risk)
+    save_table(legs, "T3_route_change", out)
+    save_table(tours, "T3_tour_under_risk", out)
+    say(f"scenario '{info['scenario']}': {info['changed']} of {info['pairs']} cross-town legs change route")
+    lo, hi = city.n // 4, city.n - 1 - city.n // 4
+    zr = info["zone_risk"]
+    plot_city(city, {"plain route (OEL costs)": info["p0"], "risk-aware route": info["p1"]},
+              title=f"Task 3: {info['a']} -> {info['b']} under '{info['scenario']}'",
+              out=out / "T3_route_change.png",
+              boxes=[(lo, lo, hi, hi, f"centre zone, P(delay)={zr['centre']:.2f}")])
+
+
 def main(parts):
     OEL_OUT.mkdir(parents=True, exist_ok=True)
     PROJECT_OUT.mkdir(parents=True, exist_ok=True)
@@ -350,6 +436,8 @@ def main(parts):
         project_task1(city)
     if "project" in parts or "task2" in parts:
         project_task2(city)
+    if "project" in parts or "task3" in parts:
+        project_task3(city)
     say("done; outputs in results/")
 
 

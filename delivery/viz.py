@@ -16,8 +16,9 @@ def stamp_figure(fig):
     fig.text(0.5, 0.005, STAMP, ha="center", va="bottom", fontsize=7, color="#444")
 
 
-def plot_city(city, paths=None, title="", out=None, highlight=None):
-    """Draw the grid, start, stops, tunnels and any number of named paths."""
+def plot_city(city, paths=None, title="", out=None, highlight=None, boxes=None):
+    """Draw the grid, start, stops, tunnels and any number of named paths.
+    boxes: [(r0, c0, r1, c1, label)] outlines, e.g. a risk zone."""
     paths = paths or {}
     fig, ax = plt.subplots(figsize=(7.5, 7.8))
     ax.imshow(city.grid + 1, cmap=ListedColormap(TERRAIN_COLOURS), vmin=0, vmax=4)
@@ -52,6 +53,11 @@ def plot_city(city, paths=None, title="", out=None, highlight=None):
         ax.add_patch(plt.Rectangle((cell[1] - 0.5, cell[0] - 0.5), 1, 1,
                                    fill=False, ec="#d32f2f", lw=2.5))
 
+    for r0, c0, r1, c1, label in boxes or []:
+        ax.add_patch(plt.Rectangle((c0 - 0.5, r0 - 0.5), c1 - c0 + 1, r1 - r0 + 1, fill=False,
+                                   ec="#6a1b9a", lw=2.2, ls="--"))
+        ax.text(c0 - 0.3, r0 - 0.15, label, color="#6a1b9a", fontsize=8, fontweight="bold", va="top",
+                bbox=dict(fc="white", ec="none", alpha=0.8, pad=1))
     legend = [Patch(fc="#f48fb1", ec="black", label="ice-cream stop")] + [
         Patch(fc=TERRAIN_COLOURS[0], label="blocked")] + [
         Patch(fc=TERRAIN_COLOURS[i + 1], label=f"{t} ({city.terrain_cost[t]})")

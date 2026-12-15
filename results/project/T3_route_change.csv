@@ -1,0 +1,3 @@
+leg,route,cells,centre_cells,plain_cost,risk_aware_cost,expected_delayed_cells
+"(0, 7) -> (20, 8)",plain (OEL costs),27,15,107.0,194.75453531484985,17.645625997425174
+"(0, 7) -> (20, 8)",risk-aware,29,0,111.0,152.10231368916632,9.056007691599945
