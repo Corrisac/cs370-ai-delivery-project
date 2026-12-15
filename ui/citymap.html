@@ -8,11 +8,11 @@
 --mono:'JetBrains Mono',Consolas,monospace;--sans:'Inter Tight','Segoe UI',system-ui,sans-serif;--serif:'Instrument Serif',Georgia,serif}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:transparent;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
-.wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;height:100%}
+.wrap{display:grid;grid-template-columns:auto minmax(300px,1fr);gap:14px;height:100%}
 .stage{position:relative;border:1px solid var(--line);border-radius:16px;background:
-  radial-gradient(600px 400px at 50% 40%,rgba(255,255,255,.025),transparent 70%),var(--panel);overflow:hidden;display:flex;flex-direction:column;min-height:0;align-self:start;max-height:100%}
-.mapbox{flex:none;position:relative;padding:4px 16px 8px}
-svg.map{width:100%;height:auto;max-height:calc(100vh - 170px);display:block;overflow:visible}
+  radial-gradient(600px 400px at 50% 40%,rgba(255,255,255,.025),transparent 70%),var(--panel);overflow:hidden;display:flex;flex-direction:column;min-height:0;height:100%}
+.mapbox{flex:1;min-height:0;position:relative;padding:4px 16px 8px;display:flex;justify-content:center;align-items:flex-start}
+svg.map{display:block;overflow:visible;flex:none}
 .head{display:flex;justify-content:space-between;align-items:flex-end;padding:14px 18px 8px}
 .corner{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
 .corner.tr{text-align:right}
@@ -25,14 +25,14 @@ svg.map{width:100%;height:auto;max-height:calc(100vh - 170px);display:block;over
 .track{display:flex;flex-direction:column;gap:7px;min-width:0}
 .slots{display:grid;gap:4px}
 .seg{position:relative;height:30px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);cursor:pointer;overflow:hidden;
-  font-family:var(--mono);font-size:10px;color:var(--ink3);display:flex;align-items:center;justify-content:space-between;padding:0 7px;transition:border-color .2s}
+  font-family:var(--mono);font-size:10px;color:var(--ink3);display:flex;align-items:center;justify-content:space-between;gap:3px;padding:0 6px;transition:border-color .2s}
 .seg:hover{border-color:var(--line2);color:var(--ink2)}
 .seg.on{border-color:var(--ink3);color:var(--ink)}
 .seg .fill{position:absolute;inset:0;width:0;background:linear-gradient(90deg,rgba(212,255,58,.05),rgba(212,255,58,.16));pointer-events:none}
 .seg.done .fill{width:100%;background:rgba(255,255,255,.025)}
 .seg .n{position:relative}
-.seg .g{position:relative;display:flex;gap:3px;align-items:center}
-.seg .g i{width:6px;height:6px;border-radius:50%;display:block}
+.seg .g{position:relative;display:flex;gap:2px;align-items:center}
+.seg .g i{width:5px;height:5px;border-radius:50%;display:block}
 .seg.closed{background-image:repeating-linear-gradient(135deg,transparent 0 5px,rgba(255,255,255,.035) 5px 6px)}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--line2);border-radius:2px}
@@ -45,9 +45,20 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .speed button.on{background:var(--ink);color:#0b0c0e}
 .stepc{font-size:11px;color:var(--ink2);letter-spacing:.04em}
 /* side panel */
-.side{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:auto;display:flex;flex-direction:column;min-height:0;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.side{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden;min-height:0;display:grid;grid-template-columns:1fr 1fr;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 .sec{padding:15px 18px;border-bottom:1px solid var(--line)}
-.sec:last-child{border-bottom:none}
+.col{display:flex;flex-direction:column;min-height:0;min-width:0}
+.col+.col{border-left:1px solid var(--line)}
+.col .sec:last-child{border-bottom:none}
+.sec.grow{flex:1;min-height:0;display:flex;flex-direction:column}
+.feed{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;margin:0 -4px;padding:0 4px}
+.ev{display:grid;grid-template-columns:34px 14px 1fr;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink2)}
+.ev.new{animation:fadein .35s ease-out}
+.ev:first-child{border-top:none}
+.ev .t{font-family:var(--mono);font-size:10px;color:var(--ink3)}
+.ev b{color:var(--ink);font-weight:500}
+@keyframes fadein{from{opacity:0;transform:translateY(-3px)}}
+@media (max-width:1150px){.side{grid-template-columns:1fr;overflow:auto}.col+.col{border-left:none;border-top:1px solid var(--line)}.sec.grow{min-height:220px}}
 .lab{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink3);margin-bottom:10px;display:flex;justify-content:space-between}
 .big{font-size:30px;font-weight:500;letter-spacing:-.045em;line-height:1}
 .big em{font-family:var(--serif);font-weight:400;color:var(--ink2);letter-spacing:-.01em}
@@ -220,7 +231,7 @@ function tick(now) {
 // ---------- side panel
 function buildSide() {
   const sl = slot(), side = $('side');
-  let h = `<div class="sec"><div class="lab"><span>${D.mode === 'day' ? 'Slot' : 'Game'}</span><span>${D.mode === 'day' ? `${String(si).padStart(2, '0')} / ${String(D.slots.length - 1).padStart(2, '0')}` : ''}</span></div>
+  let h = `<div class="col"><div class="sec"><div class="lab"><span>${D.mode === 'day' ? 'Slot' : 'Game'}</span><span>${D.mode === 'day' ? `${String(si).padStart(2, '0')} / ${String(D.slots.length - 1).padStart(2, '0')}` : ''}</span></div>
     <div class="big">${sl.title}</div>`;
   if (sl.cond) h += `<div class="cond" style="margin-top:14px">${sl.cond.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>`;
   (sl.alerts || []).forEach(a => h += `<div class="alert ${a.kind || ''}"><span class="ic">${a.kind === 'info' ? '!' : '▲'}</span><span>${a.text}</span></div>`);
@@ -229,6 +240,7 @@ function buildSide() {
     <div><b id="k-catch">0</b><span>${dot('catch')}caught</span></div>
     <div><b id="k-slip">0</b><span>${dot('slip')}slips</span></div></div></div>`;
   if (sl.kv) h += `<div class="sec"><div class="lab"><span>Readout</span></div><dl class="kv" id="kv"></dl></div>`;
+  h += `<div class="sec"><div class="lab"><span>Legend</span></div><div class="legend">${legend()}</div></div></div><div class="col">`;
   if (sl.trips) {
     h += `<div class="sec"><div class="lab"><span>Trips</span><span>time vs slot ${D.slot_time}</span></div>`;
     if (!sl.trips.length) h += `<div class="muted">No van drives in this slot.</div>`;
@@ -241,7 +253,7 @@ function buildSide() {
     });
     h += `</div>`;
   }
-  h += `<div class="sec"><div class="lab"><span>Legend</span></div><div class="legend">${legend()}</div></div>`;
+  h += `<div class="sec grow"><div class="lab"><span>Event feed</span><span id="feedn"></span></div><div class="feed" id="feed"></div></div></div>`;
   side.innerHTML = h;
   [...slotsEl.children].forEach((d, i) => { d.classList.toggle('on', i === si); d.classList.toggle('done', i < si); });
   // corners
@@ -319,6 +331,24 @@ function render() {
   });
   if (gFx.childNodes.length > 40) while (gFx.childNodes.length > 20) gFx.removeChild(gFx.firstChild);
   lastK = k;
+  const feed = $('feed');
+  if (feed) {
+    const done = sl.marks.filter(m => m.step <= s).sort((x, y) => y.step - x.step);
+    const key = done.length + ':' + si;
+    if (feed.dataset.key !== key) {
+      const prev = feed.dataset.slot === String(si) ? +feed.dataset.n : done.length;
+      feed.dataset.key = key; feed.dataset.slot = si; feed.dataset.n = done.length;
+      const fresh = Math.max(0, done.length - prev);
+      const who = m => m.van != null ? `<b>van ${m.van}</b>` : '<b>a van</b>';
+      const line = m => m.kind === 'drop' ? `${who(m)} delivered at (${m.cell[0]}, ${m.cell[1]})`
+        : m.kind === 'slip' ? `${who(m)} slipped at (${m.cell[0]}, ${m.cell[1]})`
+        : `<b>rival</b> caught ${m.van != null ? 'van ' + m.van : 'a van'} at (${m.cell[0]}, ${m.cell[1]})`;
+      const ico = m => m.kind === 'drop' ? `<svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="${VAN[m.van] || '#ece9e2'}"/></svg>` : dot(m.kind === 'slip' ? 'slip' : 'catch');
+      feed.innerHTML = done.length ? done.slice(0, 60).map((m, i) => `<div class="ev${i < fresh ? ' new' : ''}"><span class="t">${String(m.step).padStart(3, '0')}</span>${ico(m)}<span>${line(m)}</span></div>`).join('')
+        : `<div class="muted">Nothing yet. Press play and events appear here as they happen.</div>`;
+      $('feedn').textContent = done.length ? done.length + ' so far' : '';
+    }
+  }
   for (const key of ['drop', 'catch', 'slip']) { const e = $('k-' + key); if (e) e.textContent = counts[key]; }
   // vans
   sl.van_ids.forEach(v => {
@@ -371,12 +401,21 @@ svg.addEventListener('mousemove', e => {
 });
 svg.addEventListener('mouseleave', () => tip.style.opacity = 0);
 
-buildSide(); render();
+// map size: as large as the frame height allows, square, never wider than ~62% of the frame
+function fit() {
+  const st = document.querySelector('.stage');
+  const h = innerHeight - st.querySelector('.head').offsetHeight - st.querySelector('.controls').offsetHeight - 14;
+  const w = innerWidth <= 900 ? innerWidth - 34 : innerWidth * 0.62 - 34;
+  const z = Math.max(240, Math.floor(Math.min(h, w)));
+  svg.style.width = svg.style.height = z + 'px';
+}
+addEventListener('resize', fit);
+buildSide(); fit(); render();
 // autoplay only once the frame is actually on screen (Streamlit lays out hidden tabs at zero width)
 if (D.autoplay) {
   let started = false;
   const go = () => { if (!started && document.body.clientWidth > 0 && document.visibilityState === 'visible') { started = true; s = 0; playBtn.click(); } };
-  new ResizeObserver(go).observe(document.body); go();
+  new ResizeObserver(() => { fit(); go(); }).observe(document.body); go();
 }
 </script>
 </body></html>

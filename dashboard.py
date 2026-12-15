@@ -12,7 +12,7 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
-from members import MEMBERS, STAMP
+from members import MEMBERS
 from delivery.instance import load_city
 from delivery.control import ControlTower, CONFIGS
 from delivery.dispatcher import TESTS, Toolbox, LLMDispatcher, RuleDispatcher, load_groq_key, GROQ_MODEL, GROQ_FALLBACK
@@ -59,19 +59,14 @@ st.session_state.setdefault("config", "C2")
 
 # ------------------------------------------------------------------ header + day controls
 hero = st.empty()
-c1, c2, c3 = st.columns([0.75, 3.6, 2.2], gap="large")
+c1, c2, c3 = st.columns([0.7, 2.4, 2.6], gap="large", vertical_alignment="bottom")
 with c1:
-    st.number_input("Simulated day", 0, 99, key="day")
+    st.number_input("Simulated day", 0, 99, key="day",
+                    help="Same day number = same weather, events, delays, slips and rivals for every configuration.")
 with c2:
     st.segmented_control("Configuration", CONFIGS, key="config", format_func=CONFIG_WORDS.get, selection_mode="single")
 with c3:
-    st.markdown(
-        '<div style="padding-top:1.55rem;font-family:var(--mono);font-size:.74rem;color:var(--ink3);line-height:1.6">'
-        "Same day number = same weather, events, delays, slips and rivals for every configuration.<br>"
-        "Scripted disruptions: " + " · ".join(
-            f"<span style='color:var(--ink2)'>slot {d['slot']} {d['type'].replace('_', ' ')}</span>"
-            for d in city.project["disruptions"]) + "</div>", unsafe_allow_html=True)
-
+    st.markdown(ui.disruptions(city.project["disruptions"]), unsafe_allow_html=True)
 day = int(st.session_state.day)
 config = st.session_state.config or "C2"
 hero.markdown(ui.hero(city, MEMBERS, day, config), unsafe_allow_html=True)
@@ -88,11 +83,13 @@ with tab_map:
                            "Every van with parcels leaves the depot, drives the tour the planner chose and comes back. "
                            "Rivals chase the nearest van at half speed. Press play (or space), drag the scrubber, or click a slot. "
                            "Hover any cell for its terrain and zone."), unsafe_allow_html=True)
-    components.html(ui.citymap(ui.day_payload(city, log, start_slot=2)), height=820, scrolling=False)
-    methods = " · ".join(m.split(": ")[-1] for m in log.schedule_methods)
+    components.html(ui.citymap(ui.day_payload(city, log, start_slot=2)), height=720, scrolling=False)
+    methods = sorted({m.split(": ")[-1] for m in log.schedule_methods})
+    solved = (f"all {len(log.schedule_methods)} schedules solved by {methods[0]}" if len(methods) == 1
+              else "schedules solved by " + " / ".join(methods))
     st.markdown(
         f'<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.8rem">'
-        f'<span class="ct-chip">schedules solved by: {methods}</span>'
+        f'<span class="ct-chip">{solved}</span>'
         f'<span class="ct-chip">reschedules {log.reschedules}</span>'
         f'<span class="ct-chip">battery waits {log.battery_waits}</span>'
         f'<span class="ct-chip">time lost to slow cells {log.delay_time:,.0f}</span></div>', unsafe_allow_html=True)
@@ -163,7 +160,7 @@ with tab_rival:
                                  format_func={"alphabeta": "Alpha-Beta d=5", "minimax": "Minimax d=5",
                                               "oel": "OEL route"}.get)
     g = game(int(seed), policy or "alphabeta")
-    components.html(ui.citymap(ui.game_payload(city, g)), height=780, scrolling=False)
+    components.html(ui.citymap(ui.game_payload(city, g)), height=740, scrolling=False)
 
 # ------------------------------------------------------------------ 05 dispatcher
 with tab_disp:
@@ -226,4 +223,4 @@ with tab_cmp:
     except FileNotFoundError:
         st.info("Run `python run_all.py task4` to produce the 10-day comparison.")
 
-st.markdown(ui.footer(STAMP), unsafe_allow_html=True)
+st.markdown(ui.footer(city.instance_id), unsafe_allow_html=True)

@@ -178,14 +178,14 @@ def kpis(log, base, base_name="C0"):
     rate = 100 * log.on_time_rate
     tiles = [
         ("On time", f"{rate:.0f}<small>%</small>", delta(rate, 100 * b.on_time_rate, lambda x: f"{x:.0f}", unit=" pts"), rate),
-        ("Delivered late", f"{log.late}<small>/ {log.undelivered} missed</small>", delta(log.late + log.undelivered, b.late + b.undelivered, lambda x: f"{x:.0f}", True), None),
+        ("Late or missed", f"{log.late + log.undelivered}<small>{log.late} late · {log.undelivered} missed</small>", delta(log.late + log.undelivered, b.late + b.undelivered, lambda x: f"{x:.0f}", True), None),
         ("Route cost", f"{log.route_cost:,.0f}", delta(log.route_cost, b.route_cost, lambda x: f"{x:,.0f}", True), None),
         ("Interceptions", f"{log.interceptions}", delta(log.interceptions, b.interceptions, lambda x: f"{x:.0f}", True), None),
         ("Slips", f"{log.slips}", delta(log.slips, b.slips, lambda x: f"{x:.0f}", True), None),
     ]
     cells = "".join(
         f'<div class="ct-kpi"><div class="k">{k}</div><div class="v">{v}</div><div class="d">{d}</div>'
-        + (f'<div class="bar" style="width:{bar:.0f}%"></div>' if bar is not None else "") + "</div>"
+        + (f'<div class="bar"><i style="width:{bar:.0f}%"></i></div>' if bar is not None else "") + "</div>"
         for k, v, d, bar in tiles)
     return f'<div class="ct-kpis">{cells}</div>'
 
@@ -447,5 +447,14 @@ def trace(entry):
 <div>{calls}{f'<div class="ct-answer">{E(answer)}</div>' if answer else ''}</div></div>"""
 
 
-def footer(stamp):
-    return f'<div class="ct-foot"><span>{E(stamp)}</span><span>CS-370 Artificial Intelligence · Smart City Delivery Control Tower</span></div>'
+def disruptions(items):
+    """Scripted disruptions of the instance, as chips under a label that matches the other controls."""
+    kind = {"rival_swarm": "bad", "vehicle_breakdown": "warn", "rush_parcel": "warn"}
+    chips = "".join(f'<span class="ct-chip {kind.get(d["type"], "")}"><b>slot {d["slot"]}</b> {E(d["type"].replace("_", " "))}</span>'
+                    for d in items)
+    return f'<div class="ct-dis"><div class="ct-label">Scripted disruptions</div><div class="row">{chips}</div></div>'
+
+
+def footer(instance_id):
+    return (f'<div class="ct-foot"><span>CS-370 Artificial Intelligence · Smart City Delivery Control Tower</span>'
+            f'<span>Instance {E(instance_id)}</span></div>')

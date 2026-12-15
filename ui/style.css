@@ -136,3 +136,13 @@ iframe { border-radius: 16px; }
 /* ---------- footer */
 .ct-foot { margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid var(--line); display: flex; justify-content: space-between;
   font-family: var(--mono); font-size: .7rem; color: var(--ink-3); letter-spacing: .06em; }
+
+/* ---------- main-page polish */
+.ct-kpi .bar { position: absolute; left: 1.3rem; right: 1.3rem; bottom: .7rem; height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.ct-kpi .bar i { display: block; height: 100%; border-radius: 3px; background: var(--signal); }
+.ct-kpi:has(.bar) { padding-bottom: 1.7rem; }
+.ct-kpi .v small { display: inline-block; font-family: var(--mono); font-size: .72rem; letter-spacing: .02em; color: var(--ink-3); margin-left: .5rem; vertical-align: middle; }
+.ct-dis .ct-label { margin-bottom: .55rem; }
+.ct-dis .row { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ct-dis .ct-chip b { color: var(--ink); font-weight: 500; }
+.ct-kpis { margin-top: 1.5rem; }
