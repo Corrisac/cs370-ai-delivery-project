@@ -8,7 +8,8 @@ const {
   Document, Packer, Paragraph, TextRun, ImageRun, Table, TableRow, TableCell, Header, Footer, AlignmentType,
   WidthType, BorderStyle, SectionType, PageNumber, HeadingLevel, LevelFormat, VerticalAlign, TableLayoutType,
 } = require("docx");
-const C = require("./content");
+// usage: node report/build_report.js [content file] [output .docx]  (defaults: the semester project report)
+const C = require(path.resolve(process.argv[2] || path.join(__dirname, "content.js")));
 
 const ROOT = path.resolve(__dirname, "..");
 const FONT = "Times New Roman";
@@ -19,7 +20,7 @@ const FULL_W = PAGE_W - 2 * MARGIN_LR;                       // 10440 DXA
 // ---------------------------------------------------------------- inline markup: **bold**, *italic*, `code`
 function runs(text, base = {}) {
   const out = [];
-  const re = /(\*\*[^*]+\*\*|\*(?=\S)[^*]+?(?<=\S)\*(?!\w)|`[^`]+`)/g;
+  const re = /(\*\*[^*]+\*\*|(?<![\w*])\*(?=\S)[^*]+?(?<=\S)\*(?!\w)|`[^`]+`)/g;
   let last = 0, m;
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(new TextRun({ text: text.slice(last, m.index), font: FONT, ...base }));
@@ -68,7 +69,7 @@ function table(t, width = COL_W) {
       },
       children: [new Paragraph({
         alignment: align(i), spacing: { before: 0, after: 0 },
-        keepNext: r < t.rows.length - 1,
+        keepNext: !!t.note || r < t.rows.length - 1,
         children: runs(String(txt), isHead ? { size: sz, bold: true } : { size: sz }),
       })],
     })),
@@ -194,9 +195,9 @@ const doc = new Document({
     { properties: { page, type: SectionType.CONTINUOUS, column: { count: 2, space: GAP, equalWidth: true } },
       headers: { default: stampHeader() }, footers: { default: pageFooter() },
       children: [...abstract, ...render(C.body, COL_W)] },
-    { properties: { page, type: SectionType.CONTINUOUS, column: { count: 1 } },
+    ...(C.appendix && C.appendix.length ? [{ properties: { page, type: SectionType.CONTINUOUS, column: { count: 1 } },
       headers: { default: stampHeader() }, footers: { default: pageFooter() },
-      children: render(C.appendix, FULL_W) },
+      children: render(C.appendix, FULL_W) }] : []),
     { properties: { page, type: SectionType.CONTINUOUS, column: { count: 2, space: GAP, equalWidth: true } },
       headers: { default: stampHeader() }, footers: { default: pageFooter() },
       children: render(C.references, COL_W) },
@@ -207,5 +208,5 @@ const doc = new Document({
   ],
 });
 
-const out = path.join(__dirname, "CS370_Semester_Project_Report.docx");
+const out = path.resolve(process.argv[3] || path.join(__dirname, "CS370_Semester_Project_Report.docx"));
 Packer.toBuffer(doc).then(b => { fs.writeFileSync(out, b); console.log("wrote", out, `(${tableNo} tables, ${figNo} figures)`); });
