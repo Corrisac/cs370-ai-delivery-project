@@ -4,6 +4,8 @@
     python run_all.py oel        # OEL only (about 3-4 minutes)
     python run_all.py viva       # OEL Parts A and B on our city only (under a minute),
                                  # for rerunning after a live parameter change
+    python run_all.py project    # semester project tasks
+    python run_all.py task1      # project Task 1 only (rival game, about 3 minutes)
 
 Viva parameter changes go in OVERRIDES, for example
     OVERRIDES = {"terrain_cost": {"mud": 9}, "delivery_stops": [[15, 1], [21, 17], [0, 1]]}
@@ -23,10 +25,13 @@ from delivery.reflex import run_reflex, all_tie_break_orders
 from delivery.viz import plot_city, stamp_figure
 from delivery import partb as B
 from delivery import partc as C
+from delivery import task1 as T1
+from delivery.rival import RivalGame, play_game
 
 OVERRIDES = {}
 
 OEL_OUT = Path("results/oel")
+PROJECT_OUT = Path("results/project")
 
 
 def say(*msg):
@@ -190,15 +195,91 @@ def oel_part_c(city):
                  ["A* nodes expanded", "Path cost / optimal"], OEL_OUT / "C_ablation_ci.png")
 
 
+def project_task1(city):
+    say("=== Project Task 1: rival agent (Minimax / Alpha-Beta) ===")
+    game = RivalGame(city)
+    say(f"rival: {city.adversary}, search depth {city.adversary_search_depth}, slip {city.slip_probability}; "
+        f"fuel {game.fuel0:.0f} (2 x optimal {game.optimal_cost:.0f}), turn limit {game.max_turns}, "
+        f"rival rests every {game.rival_rest} rounds")
+    out = PROJECT_OUT
+
+    # 1. nodes searched per depth
+    per, nodes = T1.node_counts(game, T1.DEFAULT_WEIGHTS)
+    per.to_csv(out / "T1_nodes_per_position.csv", index=False)
+    save_table(nodes, "T1_nodes_per_depth", out)
+    fig, ax = plt.subplots(figsize=(6.4, 4.4))
+    for col, label, mk in (("minimax", "Minimax", "o-"), ("alphabeta", "Alpha-Beta", "s-"),
+                           ("alphabeta_ordered", "Alpha-Beta + move ordering", "^-")):
+        ax.errorbar(nodes.depth, nodes[f"{col}_nodes"], yerr=nodes[f"{col}_ci"], fmt=mk, capsize=3, label=label)
+    ax.set_yscale("log")
+    ax.set_xlabel("search depth (plies)")
+    ax.set_ylabel("nodes searched per move (mean, 95% CI)")
+    ax.set_title("Task 1: nodes searched, 20 mid-game positions")
+    ax.grid(alpha=0.3)
+    ax.legend()
+    stamp_figure(fig)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(out / "T1_nodes_per_depth.png", dpi=150)
+    plt.close(fig)
+
+    # 1b. why the rival rests every other round
+    save_table(T1.rival_speed_study(city), "T1_rival_speed", out)
+
+    # 2. weight tuning on separate seeds
+    tuned, tuning = T1.tune_weights(game)
+    save_table(tuning, "T1_weight_tuning", out)
+    say(f"tuned weights: {tuned}")
+    pd.DataFrame([dict(feature=k, first=T1.DEFAULT_WEIGHTS[k], tuned=v) for k, v in tuned.items()]).pipe(
+        save_table, "T1_weights", out)
+
+    # 3. 60 test games per policy
+    games = T1.run_games(game, tuned)
+    games.to_csv(out / "T1_games.csv", index=False)
+    summary = T1.summarise_games(games)
+    save_table(summary, "T1_results", out)
+    mm = games[games.policy == "Minimax d=5, tuned"].result.tolist()
+    ab = games[games.policy == "Alpha-Beta d=5 (no ordering), tuned"].result.tolist()
+    say(f"Minimax and Alpha-Beta (same move order) gave identical games: {mm == ab}")
+
+    fig, ax = plt.subplots(figsize=(8.5, 4.8))
+    x = range(len(summary))
+    for k, (res, colour) in enumerate((("win", "#2e7d32"), ("draw", "#9e9e9e"), ("loss", "#c62828"))):
+        lo_hi = summary[f"{res}_ci"].str.strip("[]").str.split(", ", expand=True).astype(float)
+        err = [summary[f"{res}_%"] - lo_hi[0], lo_hi[1] - summary[f"{res}_%"]]
+        ax.bar([i + (k - 1) * 0.27 for i in x], summary[f"{res}_%"], 0.27, yerr=err, capsize=3,
+               color=colour, edgecolor="black", lw=0.4, label=res)
+    ax.set_xticks(list(x))
+    ax.set_xticklabels(summary.policy, rotation=30, ha="right", fontsize=8)
+    ax.set_ylabel("% of 60 games (95% Wilson CI)")
+    ax.set_title("Task 1: game results per van policy")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.3)
+    stamp_figure(fig)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(out / "T1_results.png", dpi=150)
+    plt.close(fig)
+
+    # 4. one recorded game: a win for the tuned van
+    tuned_games = games[(games.policy == "Alpha-Beta d=5, tuned") & (games.result == "win")]
+    seed = int(tuned_games.seed.iloc[0]) if len(tuned_games) else 0
+    log = play_game(game, seed, w=tuned, record=True)
+    plot_city(city, {"our van": log.van_path, "rival": log.rival_path},
+              title=f"Task 1: game seed {seed} ({log.result}, {log.slips} slips boxed)",
+              out=out / "T1_example_game.png", highlight=log.slip_cells)
+
+
 def main(parts):
     OEL_OUT.mkdir(parents=True, exist_ok=True)
+    PROJECT_OUT.mkdir(parents=True, exist_ok=True)
     city = load_city(OVERRIDES)
     if "oel" in parts or "viva" in parts:
         oel_part_a(city)
         oel_part_b(city)
     if "oel" in parts:
         oel_part_c(city)
-    say(f"done; outputs in {OEL_OUT}/")
+    if "project" in parts or "task1" in parts:
+        project_task1(city)
+    say("done; outputs in results/")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,61 @@
+Syed Muhammad Ali Jawwad (510557) | Muhammad Aashir Aslam (506616) | Ameer Usman (509042)
+
+| step   | feature   |   factor | weight   |   wins |   draws |   losses |   score | kept   |
+|:-------|:----------|---------:|:---------|-------:|--------:|---------:|--------:|:-------|
+| start  | -         |    1.000 | -        |      9 |      13 |        8 |       1 | True   |
+| pass 1 | togo      |    0.000 | 0.0      |      0 |      23 |        7 |      -7 | False  |
+| pass 1 | togo      |    0.500 | 0.5      |      9 |      17 |        4 |       5 | True   |
+| pass 1 | togo      |    2.000 | 2.0      |     10 |       9 |       11 |      -1 | False  |
+| pass 1 | togo      |    4.000 | 4.0      |     11 |       7 |       12 |      -1 | False  |
+| pass 1 | delivered |    0.000 | 0.0      |      5 |      19 |        6 |      -1 | False  |
+| pass 1 | delivered |    0.500 | 30.0     |      9 |      17 |        4 |       5 | False  |
+| pass 1 | delivered |    2.000 | 120.0    |      9 |      17 |        4 |       5 | False  |
+| pass 1 | delivered |    4.000 | 240.0    |      9 |      17 |        4 |       5 | False  |
+| pass 1 | rival     |    0.000 | 0.0      |      8 |      11 |       11 |      -3 | False  |
+| pass 1 | rival     |    0.500 | 4.0      |      8 |      12 |       10 |      -2 | False  |
+| pass 1 | rival     |    2.000 | 16.0     |      9 |      17 |        4 |       5 | False  |
+| pass 1 | rival     |    4.000 | 32.0     |      9 |      16 |        5 |       4 | False  |
+| pass 1 | fuel      |    0.000 | 0.0      |      9 |      17 |        4 |       5 | False  |
+| pass 1 | fuel      |    0.500 | 0.25     |      9 |      16 |        5 |       4 | False  |
+| pass 1 | fuel      |    2.000 | 1.0      |      9 |      13 |        8 |       1 | False  |
+| pass 1 | fuel      |    4.000 | 2.0      |      9 |      14 |        7 |       2 | False  |
+| pass 1 | race      |    0.000 | 0.0      |      6 |      21 |        3 |       3 | False  |
+| pass 1 | race      |    0.500 | 2.0      |     10 |      15 |        5 |       5 | False  |
+| pass 1 | race      |    2.000 | 8.0      |      8 |      11 |       11 |      -3 | False  |
+| pass 1 | race      |    4.000 | 16.0     |      7 |      11 |       12 |      -5 | False  |
+| pass 1 | mobility  |    0.000 | 0.0      |     10 |      10 |       10 |       0 | False  |
+| pass 1 | mobility  |    0.500 | 1.5      |     10 |      14 |        6 |       4 | False  |
+| pass 1 | mobility  |    2.000 | 6.0      |      8 |      15 |        7 |       1 | False  |
+| pass 1 | mobility  |    4.000 | 12.0     |      5 |      19 |        6 |      -1 | False  |
+| pass 1 | slip_risk |    0.000 | -0.0     |     10 |      12 |        8 |       2 | False  |
+| pass 1 | slip_risk |    0.500 | -100.0   |      9 |      15 |        6 |       3 | False  |
+| pass 1 | slip_risk |    2.000 | -400.0   |      9 |      16 |        5 |       4 | False  |
+| pass 1 | slip_risk |    4.000 | -800.0   |      9 |      16 |        5 |       4 | False  |
+| pass 2 | togo      |    0.000 | 0.0      |      0 |      23 |        7 |      -7 | False  |
+| pass 2 | togo      |    0.500 | 0.25     |      8 |      14 |        8 |       0 | False  |
+| pass 2 | togo      |    2.000 | 1.0      |      9 |      13 |        8 |       1 | False  |
+| pass 2 | togo      |    4.000 | 2.0      |     10 |       9 |       11 |      -1 | False  |
+| pass 2 | delivered |    0.000 | 0.0      |      5 |      19 |        6 |      -1 | False  |
+| pass 2 | delivered |    0.500 | 30.0     |      9 |      17 |        4 |       5 | False  |
+| pass 2 | delivered |    2.000 | 120.0    |      9 |      17 |        4 |       5 | False  |
+| pass 2 | delivered |    4.000 | 240.0    |      9 |      17 |        4 |       5 | False  |
+| pass 2 | rival     |    0.000 | 0.0      |      8 |      11 |       11 |      -3 | False  |
+| pass 2 | rival     |    0.500 | 4.0      |      8 |      12 |       10 |      -2 | False  |
+| pass 2 | rival     |    2.000 | 16.0     |      9 |      17 |        4 |       5 | False  |
+| pass 2 | rival     |    4.000 | 32.0     |      9 |      16 |        5 |       4 | False  |
+| pass 2 | fuel      |    0.000 | 0.0      |      9 |      17 |        4 |       5 | False  |
+| pass 2 | fuel      |    0.500 | 0.25     |      9 |      16 |        5 |       4 | False  |
+| pass 2 | fuel      |    2.000 | 1.0      |      9 |      13 |        8 |       1 | False  |
+| pass 2 | fuel      |    4.000 | 2.0      |      9 |      14 |        7 |       2 | False  |
+| pass 2 | race      |    0.000 | 0.0      |      6 |      21 |        3 |       3 | False  |
+| pass 2 | race      |    0.500 | 2.0      |     10 |      15 |        5 |       5 | False  |
+| pass 2 | race      |    2.000 | 8.0      |      8 |      11 |       11 |      -3 | False  |
+| pass 2 | race      |    4.000 | 16.0     |      7 |      11 |       12 |      -5 | False  |
+| pass 2 | mobility  |    0.000 | 0.0      |     10 |      10 |       10 |       0 | False  |
+| pass 2 | mobility  |    0.500 | 1.5      |     10 |      14 |        6 |       4 | False  |
+| pass 2 | mobility  |    2.000 | 6.0      |      8 |      15 |        7 |       1 | False  |
+| pass 2 | mobility  |    4.000 | 12.0     |      5 |      19 |        6 |      -1 | False  |
+| pass 2 | slip_risk |    0.000 | -0.0     |     10 |      12 |        8 |       2 | False  |
+| pass 2 | slip_risk |    0.500 | -100.0   |      9 |      15 |        6 |       3 | False  |
+| pass 2 | slip_risk |    2.000 | -400.0   |      9 |      16 |        5 |       4 | False  |
+| pass 2 | slip_risk |    4.000 | -800.0   |      9 |      16 |        5 |       4 | False  |

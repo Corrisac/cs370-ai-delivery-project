@@ -18,16 +18,18 @@ pip install -r requirements.txt
 python run_all.py          # OEL + project
 python run_all.py oel      # OEL only (about 4 minutes)
 python run_all.py viva     # OEL Parts A + B on our city only (about 35 s), for live changes
+python run_all.py project  # semester project tasks (Task 1 so far)
+python run_all.py task1    # project Task 1 only: rival game (about 2 minutes)
 ```
 
-Outputs go to `results/oel/` (and later `results/project/`). Every table, figure and console line
+Outputs go to `results/oel/` and `results/project/`. Every table, figure and console line
 carries the member stamp from `members.py`.
 
 ## Changing a parameter at the viva
 
 Edit `OVERRIDES` at the top of `run_all.py`, for example
-`{"terrain_cost": {"mud": 9}}`, `{"delivery_stops": [[15, 1], [21, 17], [0, 2]]}` or `{"fog_radius": 3}`,
-then rerun.
+`{"terrain_cost": {"mud": 9}}`, `{"delivery_stops": [[15, 1], [21, 17], [0, 2]]}` or `{"fog_radius": 3}`.
+For the project, add for example `{"slip_probability": 0.4}` or `{"adversary_search_depth": 3}`, then rerun.
 
 ## Layout
 
@@ -49,6 +51,10 @@ then rerun.
 | `docs/partC_experiments.md` | Part C write-up: scenario results, heuristic comparison, ablation |
 | `docs/partA_modelling.md` | Part A write-up: PEAS, environment, agent type |
 | `docs/partB_search.md` | Part B write-up: formulation, heuristic proof, results |
+| `delivery/api.py` | Project entry points: `plan(start, goals)` and `cost(a, b)` on top of the OEL planner |
+| `delivery/rival.py` | Task 1: van vs interceptor game, Minimax, Alpha-Beta, evaluation function |
+| `delivery/task1.py` | Task 1 experiments: nodes per depth, weight tuning, 60 games per policy |
+| `docs/project_task1_rival.md` | Task 1 write-up |
 | `instance.json` | Output of `python oel_instance.py --project 510557 506616 509042` |
 
 Briefs: the two PDFs in the root.
