@@ -38,7 +38,10 @@ Create a free key at console.groq.com, then put it in a file named `.env` in the
 GROQ_API_KEY=your-key-here
 ```
 
-Optionally set `GROQ_MODEL` (default `openai/gpt-oss-120b`). When its free daily limit is used up, the
+More keys can go on extra lines (`GROQ_API_KEY_2=...`, `GROQ_API_KEY_3=...`); calls then alternate between
+them, so each key's free limits last longer.
+
+Optionally set `GROQ_MODEL` (default `openai/gpt-oss-120b`). When its free daily limit is used up on every key, the
 dashboard switches to `openai/gpt-oss-20b`; the tests in `run_all.py` never switch and skip the LLM instead.
 Without a key both use the rule-based dispatcher.
 

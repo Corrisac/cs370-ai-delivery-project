@@ -12,8 +12,8 @@ parameters. A failed check is not executed; the error goes back to the LLM,
 which may correct itself once. Every call and check is logged, so the test
 table can show where the LLM picked a wrong tool or invented a value.
 
-LLM: Groq (OpenAI-style tool calling). The key is read from the GROQ_API_KEY
-environment variable or a git-ignored .env file in the repository root. Without
+LLM: Groq (OpenAI-style tool calling). Keys are read from GROQ_API_KEY, GROQ_API_KEY_2, ... in the
+environment or a git-ignored .env file in the repository root; calls alternate between the keys. Without
 a key the RuleDispatcher (keyword rules, no LLM) answers instead, so the
 dashboard and the demo work offline.
 """
@@ -234,14 +234,27 @@ class Toolbox:
 
 # ------------------------------------------------------------------ dispatchers
 
-def load_groq_key():
-    key = os.environ.get("GROQ_API_KEY")
+def load_groq_keys():
+    """All Groq keys: GROQ_API_KEY, GROQ_API_KEY_2, GROQ_API_KEY_3, ... from the environment or the
+    git-ignored .env file, in that order, without duplicates."""
+    found = {k: v for k, v in os.environ.items() if re.fullmatch(r"GROQ_API_KEY(_\d+)?", k)}
     env = Path(__file__).resolve().parent.parent / ".env"
-    if not key and env.exists():
+    if env.exists():
         for line in env.read_text(encoding="utf-8").splitlines():
-            if line.strip().startswith("GROQ_API_KEY="):
-                key = line.split("=", 1)[1].strip().strip('"').strip("'")
-    return key or None
+            name, _, value = line.strip().partition("=")
+            if re.fullmatch(r"GROQ_API_KEY(_\d+)?", name) and name not in found:
+                found[name] = value.strip().strip('"').strip("'")
+    order = sorted(found, key=lambda k: int(k.rsplit("_", 1)[1]) if k[-1].isdigit() else 1)
+    keys = []
+    for name in order:
+        if found[name] and found[name] not in keys:
+            keys.append(found[name])
+    return keys
+
+
+def load_groq_key():
+    keys = load_groq_keys()
+    return keys[0] if keys else None
 
 
 class LLMDispatcher:
@@ -255,25 +268,44 @@ class LLMDispatcher:
         if label:
             self.name = f"{self.name} {label}"
         self.model = model
-        self.client = Groq(api_key=key or load_groq_key())
+        keys = [key] if key else load_groq_keys()
+        self.clients = [Groq(api_key=k) for k in keys] or [Groq(api_key=None)]
+        self.turn = 0                     # requests alternate between the keys
+        self.spent = set()                # (key index, model) pairs whose daily quota is used up
 
     def _create(self, messages, retries=4):
-        """One chat call. The free Groq tier limits requests and tokens per minute (HTTP 429 'Rate limit
-        reached'): wait as long as Groq asks (or back off) and try again. 'Request too large' is not retried."""
-        for attempt in range(retries + 1):
+        """One chat call. Calls alternate between the Groq keys so each one's free-tier quota lasts longer.
+        Per-minute limit (HTTP 429 'Rate limit reached'): try another key, else wait as long as Groq asks.
+        Daily limit: stop using that key for this model, try the other keys, and only then switch to the
+        fallback model. 'Request too large' is not retried."""
+        n = len(self.clients)
+        for attempt in range(retries + 1 + 2 * n):
+            live = [i for i in range(n) if (i, self.model) not in self.spent]
+            if not live:
+                if self.fallback and self.model != self.fallback:
+                    self.model = self.fallback                 # every key's daily quota gone: switch model
+                    continue
+                raise RuntimeError(f"Daily limit reached for {self.model} on all {n} Groq keys")
+            i = live[self.turn % len(live)]
+            self.turn += 1
             try:
-                return self.client.chat.completions.create(model=self.model, messages=messages, tools=TOOLS,
-                                                           tool_choice="auto", temperature=0)
+                return self.clients[i].chat.completions.create(model=self.model, messages=messages, tools=TOOLS,
+                                                               tool_choice="auto", temperature=0)
             except Exception as exc:
                 text = str(exc)
-                if "per day" in text and self.fallback and self.model != self.fallback:
-                    self.model = self.fallback                 # daily quota gone: switch model, keep going
+                if "Rate limit reached" not in text:
+                    raise
+                if "per day" in text:
+                    self.spent.add((i, self.model))
                     continue
-                if "Rate limit reached" not in text or "per day" in text or attempt == retries:
+                if len(live) > 1:
+                    continue                                   # per-minute limit: the next key may be free
+                if attempt >= retries:
                     raise
                 m = re.search(r"try again in ([\d.]+)(ms|s)", text)
                 wait = (float(m.group(1)) / (1000 if m.group(2) == "ms" else 1)) if m else 2 ** attempt
                 time.sleep(min(30.0, wait + 0.5))
+        raise RuntimeError("Groq rate limits: no key answered")
 
     def handle(self, request):
         """Returns dict(answer, calls=[{tool, args, problems, executed, result}])."""
@@ -463,15 +495,19 @@ def judge(expected_tool, expected_args, out):
 
 
 def llm_available(model=GROQ_MODEL):
-    """One tiny request. False (with a note) if Groq refuses, e.g. the free tier's daily request limit."""
-    try:
-        from groq import Groq
-        Groq(api_key=load_groq_key()).chat.completions.create(
-            model=model, messages=[{"role": "user", "content": "ok"}], max_tokens=1)
-        return True
-    except Exception as exc:
-        print(f"LLM tests skipped: {model} unavailable ({str(exc)[:120]}). Run again later.")
-        return False
+    """One tiny request per key until one answers. False (with a note) if every key is refused, e.g. the
+    free tier's daily request limit."""
+    from groq import Groq
+    error = "no GROQ_API_KEY set"
+    for k in load_groq_keys():
+        try:
+            Groq(api_key=k).chat.completions.create(
+                model=model, messages=[{"role": "user", "content": "ok"}], max_tokens=1)
+            return True
+        except Exception as exc:
+            error = str(exc)[:120]
+    print(f"LLM tests skipped: {model} unavailable on every key ({error}). Run again later.")
+    return False
 
 
 def evaluate_dispatchers(city, tower, dispatchers=None):

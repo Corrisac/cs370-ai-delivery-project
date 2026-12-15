@@ -144,24 +144,35 @@ invented value):
   and the check blocked both before execution. In test 9 it also *invented* slot 0, because the request gives no
   slot; the check caught the van but cannot know the slot was made up. **This is not a fair result:** its keyword
   rules were written while looking at these 10 requests. It is the offline fallback, not a benchmark.
-* **Groq LLM (`openai/gpt-oss-120b`, temperature 0).** Preliminary runs on 15 December 2026. The final table
-  needs a rerun once the free tier's daily request limit resets; until then `T4_dispatcher_tests` holds the rule
-  rows only, and `run_all.py` skips the LLM when Groq refuses rather than recording failures.
+* **Groq LLM (`openai/gpt-oss-120b`, temperature 0).** Final run on 15 December 2026; it is the run saved in
+  `T4_dispatcher_tests`. An earlier run on the same day gave the same picture.
+
+  | Dispatcher | Correct | Wrong tool | Invented value | Assumed value | Blocked by a check |
+  |---|---|---|---|---|---|
+  | Rules (no LLM) | 10/10 | 0 | 0 | 0 | 2 |
+  | LLM, prompt v1 | 10/10 | 0 | 0 | **1** | 0 |
+  | LLM, prompt v2 | 10/10 | 0 | 0 | 0 | 1 |
+
   * **Prompt v1** (first system prompt): every tool and value right, **but in test 3 it filled in
     `public_event: false` and `vehicle_worn: false`**, which the request never said. That changed the answer from
     P(delay) = 0.391 to 0.225, understating the risk by 42%. The argument check cannot catch this: the values are
-    legal, just unasked for. The test judge now flags such *assumed* values separately from invented ones.
+    legal, just unasked for. The test judge flags such *assumed* values separately from invented ones. The same
+    slip happened in both v1 runs.
   * **Prompt v2** adds one rule: leave out every optional parameter the user did not mention, since an omitted
     condition is averaged over. It scored 10/10 with no assumed values, and refused tests 9 and 10 in plain words
-    ("our fleet only includes vans 0-4").
-  * In one v1 run the model sent `stops` as a string instead of a list; Groq's own schema check rejected it with
-    HTTP 400. The dispatcher now treats that like a blocked call: it logs it and tells the model, which may retry.
-  * Other models on the same key (one contaminated run, shown only as a hint): `gpt-oss-20b` chose the right tools
+    (for example, "our fleet only includes vans 0-4").
+  * **Schema rejections.** In test 1 of the final v2 run the model first sent `event_zone: null` and
+    `first_stop: null`; Groq's own schema check rejected the call with HTTP 400. In an earlier v1 run it sent
+    `stops` as a string. The dispatcher treats both like a blocked call: it logs the rejection and tells the model,
+    which corrected itself on the next round both times.
+* Other models on the same key (one contaminated run, shown only as a hint): `gpt-oss-20b` chose the right tools
     but assumed values twice even with prompt v2; `qwen3.8-27b` hit the free tier's request-size limit on most
     tests and dropped the public event in test 4.
-* **Rate limits.** The free tier limits requests per minute and per day. The dispatcher waits and retries when Groq
-  asks it to; when the daily limit of gpt-oss-120b is used up, the **dashboard** switches to `gpt-oss-20b` (same
-  family, separate quota) and shows which model answered. The tests never switch models.
+* **Rate limits.** The free tier limits requests per minute and per day, per key. The dispatcher reads every key in
+  `.env` (`GROQ_API_KEY`, `GROQ_API_KEY_2`, ...) and alternates calls between them. On a per-minute limit it moves
+  to the next key, or waits as long as Groq asks when there is only one. On a daily limit it stops using that key
+  for that model. Only when every key's daily limit for gpt-oss-120b is used up does the **dashboard** switch to
+  `gpt-oss-20b` (same family, separate quota), showing which model answered. The tests never switch models.
 
 ## 4. Dashboard (`streamlit run dashboard.py`)
 
