@@ -1,4 +1,5 @@
 """Plotting helpers. Every figure carries the group stamp (required)."""
+import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -71,6 +72,37 @@ def plot_city(city, paths=None, title="", out=None, highlight=None, boxes=None):
     ax.set_title(title or f"City {city.instance_id} ({city.n}x{city.n})")
     stamp_figure(fig)
     fig.tight_layout(rect=(0, 0.02, 1, 1))
+    if out:
+        fig.savefig(out, dpi=150)
+        plt.close(fig)
+    return fig
+
+
+def schedule_chart(day, table, title, out=None):
+    """Vehicles x slots: parcels per trip, charging slot, tunnel-closed slots shaded."""
+    grid = np.zeros((day.fleet, day.horizon))
+    fig, ax = plt.subplots(figsize=(8.5, 3.6))
+    for t in day.tunnel_closed:
+        ax.axvspan(t - 0.5, t + 0.5, color="#ede7f6", zorder=0)
+    for _, r in table.iterrows():
+        if r.classes == "CHARGING":
+            ax.text(r.slot, r.vehicle, "charge", ha="center", va="center", fontsize=8, color="#1b5e20",
+                    fontweight="bold", bbox=dict(boxstyle="round,pad=0.25", fc="#c8e6c9", ec="#1b5e20"))
+        else:
+            grid[r.vehicle, r.slot] = r.parcels
+            ax.text(r.slot, r.vehicle, f"{r.parcels}p\n{r.tour_cost:.0f}", ha="center", va="center", fontsize=7)
+    masked = np.ma.masked_where(grid == 0, grid)
+    im = ax.imshow(masked, cmap="Blues", vmin=0, vmax=day.capacity, aspect="auto", alpha=0.85)
+    ax.set_xticks(range(day.horizon))
+    ax.set_xticklabels([f"{t}{'*' if t in day.tunnel_closed else ''}" for t in range(day.horizon)])
+    ax.set_yticks(range(day.fleet))
+    ax.set_yticklabels([f"V{v} ({'/'.join(sorted(day.capabilities[v] - {'standard'})) or 'std'})"
+                        for v in range(day.fleet)], fontsize=8)
+    ax.set_xlabel("time slot (* = tunnels closed for maintenance)")
+    ax.set_title(title, fontsize=10)
+    fig.colorbar(im, ax=ax, label="parcels in trip", fraction=0.03)
+    stamp_figure(fig)
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
     if out:
         fig.savefig(out, dpi=150)
         plt.close(fig)

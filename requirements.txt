@@ -4,3 +4,5 @@ scipy>=1.11
 matplotlib>=3.8
 tabulate>=0.9
 pgmpy>=1.0
+streamlit>=1.30
+groq>=0.9

@@ -128,21 +128,31 @@ def make_day(city, n_parcels=None, seed=0, budget=SLOT_BUDGET, battery=BATTERY, 
 class FleetCSP:
     """Variables, domains and constraint checks, shared by both solvers."""
 
-    def __init__(self, day):
+    def __init__(self, day, fixed=None, fixed_charge=None, min_slot=0, blocked=frozenset()):
+        """fixed / fixed_charge: values already decided (trips already driven,
+        charges already taken) when rescheduling mid-day; min_slot: the first slot
+        still open; blocked: (vehicle, slot) pairs that cannot be used (a broken
+        vehicle). Parcel ids must equal their index in day.parcels."""
         self.day = day
         self.P = len(day.parcels)
         self.V = day.fleet
         self.slots = list(range(day.horizon))
         self._tour = {}
         self.tour_evals = 0
+        fixed, fixed_charge = fixed or {}, fixed_charge or {}
         # parcel domains after the unary constraints (a) window and (b) capability,
         # and dropping slots where the parcel could not be delivered even on its own
         self.parcel_dom = []
         for p in day.parcels:
-            dom = [(v, t) for v in range(self.V) for t in range(p.window[0], p.window[1] + 1)
-                   if (p.cls == "standard" or p.cls in day.capabilities[v]) and self.trip_ok(t, (p.pid,))]
+            if p.pid in fixed:
+                self.parcel_dom.append([fixed[p.pid]])
+                continue
+            dom = [(v, t) for v in range(self.V) for t in range(max(p.window[0], min_slot), p.window[1] + 1)
+                   if (v, t) not in blocked
+                   and (p.cls == "standard" or p.cls in day.capabilities[v]) and self.trip_ok(t, (p.pid,))]
             self.parcel_dom.append(dom)
-        self.charge_dom = [list(self.slots) for _ in range(self.V)]
+        self.charge_dom = [[fixed_charge[v]] if v in fixed_charge else [t for t in self.slots if t >= min_slot]
+                           for v in range(self.V)]
 
     # ---- one trip: (c) capacity, (d) slot budget, (f) tunnels
     def tour_cost(self, slot, pids):

@@ -18,14 +18,28 @@ pip install -r requirements.txt
 python run_all.py          # OEL + project
 python run_all.py oel      # OEL only (about 4 minutes)
 python run_all.py viva     # OEL Parts A + B on our city only (about 35 s), for live changes
-python run_all.py project  # semester project tasks (Tasks 1-3 so far, about 8 minutes)
+python run_all.py project  # all semester project tasks (about 8 minutes)
 python run_all.py task1    # project Task 1 only: rival game (about 2 minutes)
 python run_all.py task2    # project Task 2 only: fleet scheduling CSP (about 5 minutes)
 python run_all.py task3    # project Task 3 only: Bayesian risk network (about 10 s)
+python run_all.py task4    # project Task 4 only: C0/C1/C2 over 10 days + dispatcher tests (about 20 s)
+streamlit run dashboard.py # the control-tower dashboard
 ```
 
 Outputs go to `results/oel/` and `results/project/`. Every table, figure and console line
 carries the member stamp from `members.py`.
+
+## LLM dispatcher (Groq)
+
+Create a free key at console.groq.com, then put it in a file named `.env` in the repository root
+(the file is git-ignored, so the key is never committed):
+
+```
+GROQ_API_KEY=your-key-here
+```
+
+Optionally set `GROQ_MODEL` (default `llama-3.3-70b-versatile`). Without a key the dashboard and
+`run_all.py` use the rule-based dispatcher.
 
 ## Changing a parameter at the viva
 
@@ -63,6 +77,11 @@ For the project, add for example `{"slip_probability": 0.4}` or `{"adversary_sea
 | `delivery/risk.py` | Task 3: simulator, tables by counting, pgmpy network, rejection sampling, risk-aware costs |
 | `delivery/task3.py` | Task 3 experiments: queries, sampling vs exact, zone risks, route change |
 | `docs/project_task3_risk.md` | Task 3 write-up |
+| `delivery/control.py` | Task 4: daily simulation (schedule, routes, slips, rivals, battery, disruptions) |
+| `delivery/task4.py` | Task 4: C0/C1/C2 over 10 days with paired confidence intervals |
+| `delivery/dispatcher.py` | Task 4: the 4 tools, argument checks, Groq and rule dispatchers, the 10 tests |
+| `dashboard.py` | Streamlit dashboard: map, routes, schedule, risk, rival game, dispatcher |
+| `docs/project_task4_system.md` | Task 4 write-up |
 | `instance.json` | Output of `python oel_instance.py --project 510557 506616 509042` |
 
 Briefs: the two PDFs in the root.

@@ -8,6 +8,7 @@
     python run_all.py task1      # project Task 1 only (rival game, about 2 minutes)
     python run_all.py task2      # project Task 2 only (fleet scheduling CSP, about 5 minutes)
     python run_all.py task3      # project Task 3 only (Bayesian risk network, under a minute)
+    python run_all.py task4      # project Task 4 only (C0/C1/C2 over 10 days + dispatcher tests)
 
 Viva parameter changes go in OVERRIDES, for example
     OVERRIDES = {"terrain_cost": {"mud": 9}, "delivery_stops": [[15, 1], [21, 17], [0, 1]]}
@@ -25,7 +26,7 @@ from members import STAMP
 from delivery.instance import load_city
 from delivery.costmap import cost_map_vectorised, benchmark
 from delivery.reflex import run_reflex, all_tie_break_orders
-from delivery.viz import plot_city, stamp_figure
+from delivery.viz import plot_city, stamp_figure, schedule_chart
 from delivery import partb as B
 from delivery import partc as C
 from delivery import task1 as T1
@@ -33,6 +34,8 @@ from delivery.rival import RivalGame, play_game
 from delivery import task2 as T2
 from delivery import task3 as T3
 from delivery.risk import RiskModel, STATES as BN_STATES, PARENTS as BN_PARENTS, zone_of
+from delivery import task4 as T4
+from delivery.control import ControlTower
 
 OVERRIDES = {}
 
@@ -274,35 +277,6 @@ def project_task1(city):
               out=out / "T1_example_game.png", highlight=log.slip_cells)
 
 
-def schedule_chart(day, table, title, out):
-    """Vehicles x slots: parcels per trip, charging slot, tunnel-closed slots shaded."""
-    grid = np.zeros((day.fleet, day.horizon))
-    fig, ax = plt.subplots(figsize=(8.5, 3.6))
-    for t in day.tunnel_closed:
-        ax.axvspan(t - 0.5, t + 0.5, color="#ede7f6", zorder=0)
-    for _, r in table.iterrows():
-        if r.classes == "CHARGING":
-            ax.text(r.slot, r.vehicle, "charge", ha="center", va="center", fontsize=8, color="#1b5e20",
-                    fontweight="bold", bbox=dict(boxstyle="round,pad=0.25", fc="#c8e6c9", ec="#1b5e20"))
-        else:
-            grid[r.vehicle, r.slot] = r.parcels
-            ax.text(r.slot, r.vehicle, f"{r.parcels}p\n{r.tour_cost:.0f}", ha="center", va="center", fontsize=7)
-    masked = np.ma.masked_where(grid == 0, grid)
-    im = ax.imshow(masked, cmap="Blues", vmin=0, vmax=day.capacity, aspect="auto", alpha=0.85)
-    ax.set_xticks(range(day.horizon))
-    ax.set_xticklabels([f"{t}{'*' if t in day.tunnel_closed else ''}" for t in range(day.horizon)])
-    ax.set_yticks(range(day.fleet))
-    ax.set_yticklabels([f"V{v} ({'/'.join(sorted(day.capabilities[v] - {'standard'})) or 'std'})"
-                        for v in range(day.fleet)], fontsize=8)
-    ax.set_xlabel("time slot (* = tunnels closed for maintenance)")
-    ax.set_title(title, fontsize=10)
-    fig.colorbar(im, ax=ax, label="parcels in trip", fraction=0.03)
-    stamp_figure(fig)
-    fig.tight_layout(rect=(0, 0.05, 1, 1))
-    fig.savefig(out, dpi=150)
-    plt.close(fig)
-
-
 def project_task2(city):
     say("=== Project Task 2: fleet scheduling CSP ===")
     from delivery.fleet import SLOT_BUDGET, BATTERY
@@ -423,6 +397,38 @@ def project_task3(city):
               boxes=[(lo, lo, hi, hi, f"centre zone, P(delay)={zr['centre']:.2f}")])
 
 
+def project_task4(city):
+    say("=== Project Task 4: integrated control tower, C0 / C1 / C2 ===")
+    out = PROJECT_OUT
+    tower = ControlTower(city)
+    say(f"disruptions: {city.project['disruptions']}")
+    runs = T4.run_days(tower)
+    runs.to_csv(out / "T4_days.csv", index=False)
+    summary = T4.summarise(runs)
+    save_table(summary, "T4_configs", out)
+    diffs = pd.concat([T4.paired(runs, "C0", "C1"), T4.paired(runs, "C1", "C2"), T4.paired(runs, "C0", "C2")])
+    save_table(diffs, "T4_paired_differences", out)
+    ci_bar_chart(summary, "config", ["on_time_rate", "route_cost", "interceptions", "delay_time"],
+                 ["On-time delivery rate", "Total route cost", "Rival interceptions", "Time lost to slow cells"],
+                 out / "T4_configs.png")
+
+    # one recorded day for the report: every van's trips in one slot
+    log = tower.run_day("C2", 0, record=True)
+    for line in log.events:
+        say(line)
+    slot = 4
+    paths = {f"van {t['van']} ({t['parcels']}p)": t["path"] for t in log.trips if t["slot"] == slot}
+    rivals = log.rival_tracks[slot]
+    paths.update({f"rival {k + 1}": tr for k, tr in enumerate(rivals[:1])})
+    plot_city(city, dict(list(paths.items())[:4]), title=f"Task 4: day 0, C2, slot {slot} (after van 1 broke down)",
+              out=out / "T4_day0_slot4.png")
+
+    from delivery.dispatcher import evaluate_dispatchers
+    table, summary_d = evaluate_dispatchers(city, tower)
+    save_table(table, "T4_dispatcher_tests", out)
+    save_table(summary_d, "T4_dispatcher_summary", out)
+
+
 def main(parts):
     OEL_OUT.mkdir(parents=True, exist_ok=True)
     PROJECT_OUT.mkdir(parents=True, exist_ok=True)
@@ -438,6 +444,8 @@ def main(parts):
         project_task2(city)
     if "project" in parts or "task3" in parts:
         project_task3(city)
+    if "project" in parts or "task4" in parts:
+        project_task4(city)
     say("done; outputs in results/")
 
 

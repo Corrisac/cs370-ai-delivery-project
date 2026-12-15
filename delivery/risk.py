@@ -93,6 +93,19 @@ ZONE_TRAFFIC = {"centre": 0.8, "north": 0.0, "south": 0.3, "east_west": 0.2}
 LATE = 1.6                  # late = travel time over 1.6x normal (gives ~25% late trips overall)
 
 
+def world_travel(rng, zone, weather, rush, event, worn):
+    """The world's hidden travel mechanism, shared by this simulator and the
+    Task 4 daily simulation. Inputs are arrays (zone names, weather index 0-2,
+    booleans). Returns (congestion index 0-2, travel time as a multiple of normal)."""
+    n = len(zone)
+    traffic = (np.vectorize(ZONE_TRAFFIC.get)(zone) + 1.0 * rush + np.array([0, 0.5, 1.0])[weather]
+               + 1.4 * event + rng.normal(0, 0.5, n))
+    congestion = np.digitize(traffic, [1.2, 2.4])                       # 0 low, 1 medium, 2 high
+    travel = (1.0 + np.array([0.0, 0.25, 0.6])[congestion] + np.array([0.0, 0.1, 0.35])[weather]
+              + 0.3 * worn + rng.lognormal(-2.0, 0.6, n))
+    return congestion, travel
+
+
 def simulate(city, n_runs=N_RUNS, seed=0):
     """n_runs independent cell crossings. Returns a DataFrame of state names."""
     rng = np.random.default_rng(seed)
@@ -104,11 +117,7 @@ def simulate(city, n_runs=N_RUNS, seed=0):
     rush = rng.random(n_runs) < P_RUSH
     worn = rng.random(n_runs) < P_WORN
     event = rng.random(n_runs) < np.vectorize(P_EVENT.get)(zone)
-    traffic = (np.vectorize(ZONE_TRAFFIC.get)(zone) + 1.0 * rush + np.array([0, 0.5, 1.0])[weather]
-               + 1.4 * event + rng.normal(0, 0.5, n_runs))
-    congestion = np.digitize(traffic, [1.2, 2.4])                       # 0 low, 1 medium, 2 high
-    travel = (1.0 + np.array([0.0, 0.25, 0.6])[congestion] + np.array([0.0, 0.1, 0.35])[weather]
-              + 0.3 * worn + rng.lognormal(-2.0, 0.6, n_runs))
+    congestion, travel = world_travel(rng, zone, weather, rush, event, worn)
     delay = travel > LATE
     return pd.DataFrame({
         "zone": zone,
