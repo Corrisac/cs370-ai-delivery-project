@@ -37,17 +37,17 @@ def rival_game():
     return RivalGame(system()[0])
 
 
-@st.cache_data(show_spinner="Simulating the day…")
+@st.cache_resource(show_spinner="Simulating the day…")
 def day_log(config, day):
     return system()[1].run_day(config, day, record=True)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner=False)
 def day_summary(config, day):
     return system()[1].run_day(config, day)
 
 
-@st.cache_data(show_spinner="Replaying the game…")
+@st.cache_resource(show_spinner="Replaying the game…")
 def game(seed, policy):
     return play_game(rival_game(), seed, policy=policy, record=True)
 
@@ -59,7 +59,7 @@ st.session_state.setdefault("config", "C2")
 
 # ------------------------------------------------------------------ header + day controls
 hero = st.empty()
-c1, c2, c3 = st.columns([1, 3.2, 2.6], gap="large")
+c1, c2, c3 = st.columns([0.75, 3.6, 2.2], gap="large")
 with c1:
     st.number_input("Simulated day", 0, 99, key="day")
 with c2:
