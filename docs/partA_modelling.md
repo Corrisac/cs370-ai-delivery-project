@@ -1,6 +1,6 @@
 # OEL Part A: Problem Modelling (draft for the report)
 
-Member A (510557) | Member B (506616) | Member C (509042)
+Syed Muhammad Ali Jawwad (510557) | Muhammad Aashir Aslam (506616) | Ameer Usman (509042)
 
 Instance `6a5c84de`: 22x22 grid, 96 blocked cells (obstacle density 0.196), start (depot) at (10, 11),
 delivery stops (15, 1), (21, 17), (0, 1). Terrain cost of entering a cell: road 2, grass 5, mud 6, ford 7.

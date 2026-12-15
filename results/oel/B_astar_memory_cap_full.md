@@ -1,4 +1,4 @@
-Member A (510557) | Member B (506616) | Member C (509042)
+Syed Muhammad Ali Jawwad (510557) | Muhammad Aashir Aslam (506616) | Ameer Usman (509042)
 
 |   memory_cap_nodes | A*_outcome   |   A*_cost |   A*_expanded |
 |-------------------:|:-------------|----------:|--------------:|

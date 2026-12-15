@@ -1,4 +1,4 @@
-Member A (510557) | Member B (506616) | Member C (509042)
+Syed Muhammad Ali Jawwad (510557) | Muhammad Aashir Aslam (506616) | Ameer Usman (509042)
 
 |   fog_radius | outcome       |   path_cost |   moves |   replans |   cells_seen |   nodes_expanded_total |
 |-------------:|:--------------|------------:|--------:|----------:|-------------:|-----------------------:|

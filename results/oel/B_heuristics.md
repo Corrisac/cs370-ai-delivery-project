@@ -1,10 +1,10 @@
-Member A (510557) | Member B (506616) | Member C (509042)
+Syed Muhammad Ali Jawwad (510557) | Muhammad Aashir Aslam (506616) | Ameer Usman (509042)
 
 | heuristic                           | admissible   |   states_overestimated |   worst_overestimate | consistent   |   edges_inconsistent |   mean_h_over_h_star |   path_cost | optimal   |   nodes_expanded |   runtime_ms |   peak_memory_kib |
 |:------------------------------------|:-------------|-----------------------:|---------------------:|:-------------|---------------------:|---------------------:|------------:|:----------|-----------------:|-------------:|------------------:|
-| zero (= UCS)                        | True         |                      0 |                0.000 | True         |                    0 |                0.000 |     242.000 | True      |             2248 |       13.226 |           366.236 |
-| B1 Manhattan x c_min, nearest stop  | False        |                     62 |               19.000 | False        |                   12 |                0.335 |     242.000 | True      |             1742 |       13.351 |           343.574 |
-| B2 Manhattan x c_min, farthest stop | False        |                     62 |               19.000 | False        |                   13 |                0.434 |     242.000 | True      |             1595 |       11.874 |           343.810 |
-| B1t tunnel-aware nearest            | True         |                      0 |                0.000 | True         |                    0 |                0.275 |     242.000 | True      |             1872 |       25.906 |           343.959 |
-| B2t tunnel-aware farthest           | True         |                      0 |                0.000 | True         |                    0 |                0.345 |     242.000 | True      |             1823 |       25.131 |           344.644 |
-| PTM (ours)                          | True         |                      0 |                0.000 | True         |                    0 |                0.502 |     242.000 | True      |             1386 |       28.384 |           343.918 |
+| zero (= UCS)                        | True         |                      0 |                0.000 | True         |                    0 |                0.000 |     242.000 | True      |             2248 |        9.006 |           366.236 |
+| B1 Manhattan x c_min, nearest stop  | False        |                     62 |               19.000 | False        |                   12 |                0.335 |     242.000 | True      |             1742 |        9.865 |           343.574 |
+| B2 Manhattan x c_min, farthest stop | False        |                     62 |               19.000 | False        |                   13 |                0.434 |     242.000 | True      |             1595 |       14.082 |           343.810 |
+| B1t tunnel-aware nearest            | True         |                      0 |                0.000 | True         |                    0 |                0.275 |     242.000 | True      |             1872 |       14.521 |           343.959 |
+| B2t tunnel-aware farthest           | True         |                      0 |                0.000 | True         |                    0 |                0.345 |     242.000 | True      |             1823 |       14.845 |           344.644 |
+| PTM (ours)                          | True         |                      0 |                0.000 | True         |                    0 |                0.502 |     242.000 | True      |             1386 |       12.563 |           343.918 |

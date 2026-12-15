@@ -34,7 +34,7 @@ then rerun.
 | Path | Contents |
 |---|---|
 | `oel_instance.py` | Instance generator from the instructor (unchanged) |
-| `members.py` | Member names and CMS IDs, used for the stamp. **Replace placeholder names before submission.** |
+| `members.py` | Member names and CMS IDs, used for the stamp. |
 | `delivery/instance.py` | Loads the city, adds our twist settings (tunnels, fog radius), applies overrides |
 | `delivery/costmap.py` | Vectorised and loop cost maps, benchmark (Part A.1) |
 | `delivery/reflex.py` | Simple reflex agent used to show its failure (Part A.4) |

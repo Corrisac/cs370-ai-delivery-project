@@ -1,6 +1,6 @@
 # OEL Part B: Search (draft for the report)
 
-Member A (510557) | Member B (506616) | Member C (509042)
+Syed Muhammad Ali Jawwad (510557) | Muhammad Aashir Aslam (506616) | Ameer Usman (509042)
 
 All numbers come from `python run_all.py oel` (about 35 s; tables and figures in `results/oel/B_*`).
 Runtimes change a little between runs and machines; costs and node counts do not.

@@ -1,14 +1,10 @@
-"""Group members. Every output prints STAMP (required by the brief).
-
-TODO before submission: replace the placeholder names with real full names,
-then rerun `python run_all.py` so every table and figure carries them.
-"""
+"""Group members. Every output prints STAMP (required by the brief)."""
 from oel_instance import stamp
 
 MEMBERS = [
-    ("Member A", "510557"),
-    ("Member B", "506616"),
-    ("Member C", "509042"),
+    ("Syed Muhammad Ali Jawwad", "510557"),
+    ("Muhammad Aashir Aslam", "506616"),
+    ("Ameer Usman", "509042"),
 ]
 
 CMS_IDS = [cms for _, cms in MEMBERS]
