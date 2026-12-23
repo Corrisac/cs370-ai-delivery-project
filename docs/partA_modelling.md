@@ -17,11 +17,11 @@ All numbers below come from `python run_all.py oel` (outputs in `results/oel/`).
 | Twist | Rule | What it changes |
 |---|---|---|
 | Teleport tunnels | 2 two-way tunnels, placed deterministically from the instance id: T1 (18, 2) <-> (12, 18), T2 (15, 6) <-> (20, 13). Standing on one end, the agent may jump to the other end for a fixed cost of 3. Ends are at least n/2 = 11 cells apart (Manhattan). The tunnel network is known in advance (like a metro map). | **Transition model**: adds non-local edges, so grid distance is no longer a lower bound on cost. Heuristics must account for tunnels to stay admissible. |
-| Fog | The agent only observes cells within Chebyshev distance 2 (a 5x5 window). Cells it has not seen are unknown. | **State**: the agent must carry a memory of the cells revealed so far. It plans on its belief map, assuming unknown cells are free road (cheapest, so the plan stays optimistic), and replans when it sees an obstacle or a costlier terrain. |
-| Melting ice cream (third twist, ours) | The parcel for stop 3 at (0, 1), the stop farthest from the depot, is ice cream. Every move or tunnel jump made while it is still in the van costs +1 extra (it is melting). | **Cost function**: the cost of a move depends on whether the ice cream is delivered yet, which the state already records. The cheapest *order* of stops changes: going to the far stop first is now rewarded, against the usual "nearest first" route. The heuristic must include this penalty to stay informative and admissible. |
+| Fog | The agent only observes cells within Chebyshev distance 2 (a 5x5 window). The terrain and walls of cells it has not seen are unknown; the tunnel ends are known from the start. | **State**: the agent must carry a memory of the cells revealed so far. It plans on its belief map, assuming unknown cells are free road (cheapest, so the plan stays optimistic), and replans when it sees an obstacle or a costlier terrain. |
+| Melting ice cream (third twist, ours) | The parcel for stop 3 at (0, 1), the stop farthest from the depot, is ice cream. Every move or tunnel jump made while it is still in the van costs +1 extra (it is melting). | **Cost function**: the cost of a move depends on whether the ice cream is delivered yet, which the state already records. Going to the far stop early is now rewarded. On our city the cheapest *order* of stops changes from a penalty of 2 upwards; at our penalty of 1 the cost changes but the best order stays the same. The heuristic must include this penalty to stay informative and admissible. |
 
 All settings are parameters (`fog_radius`, `tunnel_cost`, `tunnels`, `ice_cream_stop`, `melt_penalty`
-in `OVERRIDES` of `run_all.py`), so a live change at the viva is one line.
+in `settings.py`), so a live change at the viva is one line.
 
 ## A.1 Cost map: vectorised vs loop
 
@@ -31,9 +31,9 @@ cell in Python. Both give identical maps (asserted in code). Best of 5 runs:
 
 | grid | cells | loop (ms) | vectorised (ms) | speed-up |
 |---|---|---|---|---|
-| our city | 484 | 0.085 | 0.016 | 5x |
-| random 100x100 | 10,000 | 1.73 | 0.042 | 42x |
-| random 1000x1000 | 1,000,000 | 200 | 8.5 | 23x |
+| our city | 484 | 0.049 | 0.008 | 6x |
+| random 100x100 | 10,000 | 0.930 | 0.049 | 19x |
+| random 1000x1000 | 1,000,000 | 116.7 | 6.0 | 19x |
 
 (full table: `results/oel/A_costmap_benchmark.md`, plot: `A_costmap_benchmark.png`. Exact timings vary
 between runs and machines.) On our small city both are well under a millisecond; the gap matters as
@@ -47,7 +47,7 @@ every time the risk costs change in the project.
 | **Performance** | All 3 parcels delivered; total path cost (terrain cost of every cell entered + 3 per tunnel jump + 1 per move while the ice cream is undelivered) as low as possible; no move into a blocked cell or off the grid; few replans caused by fog surprises; planning time and memory within limits. |
 | **Environment** | 22x22 grid city with four terrain types and blocked cells; the depot (start); 3 delivery stops, one of them for a melting ice-cream parcel; 2 teleport tunnel pairs; fog that hides everything beyond 2 cells. |
 | **Actuators** | Move N, S, E or W by one cell; enter a tunnel (jump to the other end); drop off a parcel at a stop. |
-| **Sensors** | Own position (GPS); a short-range scanner showing the terrain, obstacles and tunnel ends within radius 2; the list of delivered and undelivered parcels. |
+| **Sensors** | Own position (GPS); a short-range scanner showing the terrain and obstacles within radius 2; a map of the tunnel network (known in advance, like a metro map); the list of delivered and undelivered parcels. |
 
 ## A.3 Environment classification
 
@@ -100,9 +100,9 @@ One of our parcels is ice cream, for the stop farthest from the depot, (0, 1). W
 it melts: every move or tunnel jump made before it is delivered costs one extra unit on top of the terrain
 cost. This changes the cost function, because the same move costs more or less depending on whether the
 ice cream has been delivered, which the search state already tracks through the set of delivered parcels.
-It also changes the best plan: the cheapest route no longer simply visits the nearest stop first, because
-carrying the ice cream around makes every step more expensive. Our heuristic includes a lower bound on the
+It can also change the best plan, because carrying the ice cream around makes every step more expensive: on our
+city the best order of stops switches to ice cream first once the penalty is 2 or more. Our heuristic includes a lower bound on the
 remaining melting cost so it stays admissible. The affected stop and the penalty are parameters that can be
 changed at the viva.
 
-**Status: chosen by the group, waiting for instructor approval.**
+**Status: approved by the instructor.**

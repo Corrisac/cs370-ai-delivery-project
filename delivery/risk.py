@@ -3,7 +3,7 @@ r"""Task 3: delivery risk with a Bayesian network.
 World simulator (the "truth" the network never sees directly)
 -------------------------------------------------------------
 One run = one van crossing one cell of our city. The simulator draws:
-  zone              from the cell (a random reachable cell, so bigger zones come up more)
+  zone              from the cell (a random free cell, so bigger zones come up more)
   weather           clear / rain / storm
   rush_hour         yes / no
   public_event      yes / no; much likelier in the centre       (extra cause 1 from our instance)

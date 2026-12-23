@@ -1,101 +1,101 @@
 instance,parcels,day,method,solved,outcome,assignments,backtracks,runtime_s,tour_evaluations,trips,route_cost
-daily,53,0,BT (plain),True,solved,269,0,0.009814800025196746,237,23.0,2898.0
-daily,53,0,BT + MRV,True,solved,116,0,0.02429099997971207,256,15.0,2369.0
-daily,53,0,BT + FC,True,solved,58,0,0.036984500009566545,433,15.0,2465.0
-daily,53,0,BT + MRV + FC,True,solved,58,0,0.04897619999246672,516,12.0,2096.0
-daily,53,0,Min-conflicts,True,solved,26,0,0.026099199982127175,433,24.0,3283.0
-daily,53,1,BT (plain),True,solved,226,0,0.01104530002339743,212,23.0,2949.0
-daily,53,1,BT + MRV,True,solved,117,0,0.03740709999692626,246,15.0,2392.0
-daily,53,1,BT + FC,True,solved,58,0,0.040970000001834705,393,15.0,2127.0
-daily,53,1,BT + MRV + FC,True,solved,58,0,0.04116090000024997,468,16.0,2410.0
-daily,53,1,Min-conflicts,True,solved,8,0,0.018274800007930025,399,30.0,3384.0
-daily,53,2,BT (plain),True,solved,265,0,0.00941870000679046,225,24.0,3152.0
-daily,53,2,BT + MRV,True,solved,101,0,0.023818899993784726,256,14.0,2149.0
-daily,53,2,BT + FC,True,solved,58,0,0.03607239999109879,441,17.0,2486.0
-daily,53,2,BT + MRV + FC,True,solved,58,0,0.051818499981891364,524,15.0,2290.0
-daily,53,2,Min-conflicts,True,solved,0,0,0.015904400002909824,361,27.0,3450.0
-daily,53,3,BT (plain),True,solved,255,0,0.011903999984497204,228,25.0,3279.0
-daily,53,3,BT + MRV,True,solved,92,0,0.04494610000983812,244,13.0,2039.0
-daily,53,3,BT + FC,True,solved,58,0,0.04177430001436733,388,15.0,2356.0
-daily,53,3,BT + MRV + FC,True,solved,58,0,0.04118379999999888,486,15.0,2243.0
-daily,53,3,Min-conflicts,True,solved,17,0,0.0167141999991145,409,25.0,3067.0
-daily,53,4,BT (plain),True,solved,246,0,0.008887500007404014,207,23.0,3453.0
-daily,53,4,BT + MRV,True,solved,150,0,0.02184030000353232,271,19.0,3067.0
-daily,53,4,BT + FC,True,solved,58,0,0.02757720000226982,357,20.0,3301.0
-daily,53,4,BT + MRV + FC,True,solved,58,0,0.04344329997547902,473,16.0,2660.0
-daily,53,4,Min-conflicts,True,solved,21,0,0.025017400010256097,371,22.0,3123.0
-daily,53,5,BT (plain),True,solved,236,0,0.005745400005253032,210,22.0,3358.0
-daily,53,5,BT + MRV,True,solved,98,0,0.02527620000182651,257,14.0,2190.0
-daily,53,5,BT + FC,True,solved,58,0,0.03487140001379885,394,17.0,2513.0
-daily,53,5,BT + MRV + FC,True,solved,58,0,0.04738199998973869,478,16.0,2468.0
-daily,53,5,Min-conflicts,True,solved,72,0,0.03819749999092892,450,26.0,3593.0
-daily,53,6,BT (plain),True,solved,271,0,0.0123269000032451,237,24.0,3056.0
-daily,53,6,BT + MRV,True,solved,127,0,0.025327199982712045,267,17.0,2551.0
-daily,53,6,BT + FC,True,solved,58,0,0.03355370002100244,413,18.0,2667.0
-daily,53,6,BT + MRV + FC,True,solved,58,0,0.04338839999400079,520,15.0,2250.0
-daily,53,6,Min-conflicts,True,solved,0,0,0.015717900008894503,357,25.0,3392.0
-daily,53,7,BT (plain),True,solved,240,0,0.008570699981646612,211,26.0,3352.0
-daily,53,7,BT + MRV,True,solved,93,0,0.02034839999396354,244,13.0,2040.0
-daily,53,7,BT + FC,True,solved,58,0,0.036568200011970475,394,18.0,2708.0
-daily,53,7,BT + MRV + FC,True,solved,58,0,0.05439760000444949,469,13.0,2008.0
-daily,53,7,Min-conflicts,True,solved,28,0,0.020686900010332465,417,26.0,3332.0
-daily,53,8,BT (plain),True,solved,227,0,0.009410700004082173,210,23.0,3083.0
-daily,53,8,BT + MRV,True,solved,104,0,0.028835400007665157,243,15.0,2368.0
-daily,53,8,BT + FC,True,solved,58,0,0.04127590000280179,428,15.0,2401.0
-daily,53,8,BT + MRV + FC,True,solved,58,0,0.06495790000190027,479,13.0,2100.0
-daily,53,8,Min-conflicts,True,solved,4,0,0.012549700011732057,350,25.0,3218.0
-daily,53,9,BT (plain),True,solved,260,0,0.008227699989220127,213,24.0,3312.0
-daily,53,9,BT + MRV,True,solved,120,1,0.018158199993195012,248,17.0,2578.0
-daily,53,9,BT + FC,True,solved,58,0,0.05441499999142252,397,16.0,2402.0
-daily,53,9,BT + MRV + FC,True,solved,58,0,0.06167340002139099,447,14.0,2310.0
-daily,53,9,Min-conflicts,True,solved,1,0,0.013335099996766075,343,25.0,3436.0
-stress,128,0,BT (plain),False,assignment limit,20000,1739,0.17411920000449754,520,,
-stress,128,0,BT + MRV,False,assignment limit,20000,1408,0.25116079999133945,580,,
-stress,128,0,BT + FC,False,assignment limit,20000,20000,8.790783300006296,2188,,
-stress,128,0,BT + MRV + FC,False,assignment limit,20000,20000,7.426792600017507,4722,,
-stress,128,0,Min-conflicts,True,solved,1926,0,2.88147900000331,9197,30.0,4490.0
-stress,128,1,BT (plain),False,assignment limit,20000,2108,0.1660468000045512,486,,
-stress,128,1,BT + MRV,False,assignment limit,20000,1403,0.22544680000282824,573,,
-stress,128,1,BT + FC,False,assignment limit,20000,20000,4.361107799981255,2280,,
-stress,128,1,BT + MRV + FC,False,assignment limit,20000,20000,12.936367899994366,2945,,
-stress,128,1,Min-conflicts,True,solved,1701,0,2.604631700000027,8373,30.0,4715.0
-stress,128,2,BT (plain),False,assignment limit,20000,1856,0.5203150000015739,437,,
-stress,128,2,BT + MRV,False,assignment limit,20000,1416,0.22886050000670366,613,,
-stress,128,2,BT + FC,False,assignment limit,20000,20000,8.215236199990613,1967,,
-stress,128,2,BT + MRV + FC,False,assignment limit,20000,20000,8.483324500004528,6033,,
-stress,128,2,Min-conflicts,True,solved,832,0,1.387085099995602,5152,32.0,4605.0
-stress,128,3,BT (plain),False,assignment limit,20000,2150,0.18276720002177171,532,,
-stress,128,3,BT + MRV,False,assignment limit,20000,3365,0.3187800000014249,440,,
-stress,128,3,BT + FC,False,assignment limit,20000,20000,9.496122499986086,2245,,
-stress,128,3,BT + MRV + FC,False,assignment limit,20000,20000,14.046026399999391,9098,,
-stress,128,3,Min-conflicts,True,solved,15458,0,20.429438699997263,54727,31.0,4753.0
-stress,128,4,BT (plain),False,assignment limit,20000,1382,0.16809869999997318,465,,
-stress,128,4,BT + MRV,False,assignment limit,20000,1411,0.2517674000118859,620,,
-stress,128,4,BT + FC,False,assignment limit,20000,20000,12.000149200001033,2830,,
-stress,128,4,BT + MRV + FC,False,assignment limit,20000,20000,10.012481999990996,3985,,
-stress,128,4,Min-conflicts,True,solved,1914,0,3.1195881000021473,10791,31.0,4531.0
-stress,128,5,BT (plain),False,assignment limit,20000,1459,0.14560700001311488,533,,
-stress,128,5,BT + MRV,False,assignment limit,20000,2033,0.12851680000312626,297,,
-stress,128,5,BT + FC,False,assignment limit,20000,20000,12.519382699974813,1918,,
-stress,128,5,BT + MRV + FC,True,solved,5309,5176,2.379326599999331,3542,24.0,3982.0
-stress,128,5,Min-conflicts,True,solved,1122,0,1.7541102999821305,6352,30.0,4444.0
-stress,128,6,BT (plain),False,assignment limit,20000,1658,0.17882359999930486,455,,
-stress,128,6,BT + MRV,False,assignment limit,20000,1395,0.2209281999967061,539,,
-stress,128,6,BT + FC,False,assignment limit,20000,20000,21.84847629998694,2671,,
-stress,128,6,BT + MRV + FC,False,assignment limit,20000,20000,13.219480600004317,8834,,
-stress,128,6,Min-conflicts,True,solved,452,0,0.9092582000012044,3478,30.0,4493.0
-stress,128,7,BT (plain),False,assignment limit,20000,1874,0.17983070001355372,459,,
-stress,128,7,BT + MRV,False,assignment limit,20000,1406,0.24058280000463128,648,,
-stress,128,7,BT + FC,False,assignment limit,20000,20000,15.213509199995315,1772,,
-stress,128,7,BT + MRV + FC,False,assignment limit,20000,20000,9.725984199991217,11099,,
-stress,128,7,Min-conflicts,True,solved,2943,0,4.767436900001485,14444,30.0,4584.0
-stress,128,8,BT (plain),False,assignment limit,20000,2161,0.20734269998501986,564,,
-stress,128,8,BT + MRV,False,assignment limit,20000,2031,0.1236720000160858,313,,
-stress,128,8,BT + FC,False,assignment limit,20000,20000,20.446200700011104,2105,,
-stress,128,8,BT + MRV + FC,False,assignment limit,20000,20000,19.02599199998076,13456,,
-stress,128,8,Min-conflicts,True,solved,1056,0,1.5884974999935366,5384,28.0,4623.0
-stress,128,9,BT (plain),False,assignment limit,20000,1961,0.6102736000029836,426,,
-stress,128,9,BT + MRV,False,assignment limit,20000,2108,0.13421069999458268,402,,
-stress,128,9,BT + FC,False,assignment limit,20000,20000,51.58624309999868,2207,,
-stress,128,9,BT + MRV + FC,False,assignment limit,20000,20000,6.609013000008417,3194,,
-stress,128,9,Min-conflicts,True,solved,2313,0,3.5340125000220723,11063,29.0,4756.0
+daily,53,0,BT (plain),True,solved,269,0,0.009543399999529356,237,23.0,2898.0
+daily,53,0,BT + MRV,True,solved,116,0,0.026983199999449425,256,15.0,2369.0
+daily,53,0,BT + FC,True,solved,58,0,0.0373647999995228,433,15.0,2465.0
+daily,53,0,BT + MRV + FC,True,solved,58,0,0.051265000000057626,516,12.0,2096.0
+daily,53,0,Min-conflicts,True,solved,26,0,0.02552159999959258,433,24.0,3283.0
+daily,53,1,BT (plain),True,solved,226,0,0.010063699999591336,212,23.0,2949.0
+daily,53,1,BT + MRV,True,solved,117,0,0.044616600000153994,246,15.0,2392.0
+daily,53,1,BT + FC,True,solved,58,0,0.03972859999976208,393,15.0,2127.0
+daily,53,1,BT + MRV + FC,True,solved,58,0,0.041334700000334124,468,16.0,2410.0
+daily,53,1,Min-conflicts,True,solved,8,0,0.01569870000002993,399,30.0,3384.0
+daily,53,2,BT (plain),True,solved,265,0,0.01041590000022552,225,24.0,3152.0
+daily,53,2,BT + MRV,True,solved,101,0,0.03173229999993055,256,14.0,2149.0
+daily,53,2,BT + FC,True,solved,58,0,0.027277300000605464,441,17.0,2486.0
+daily,53,2,BT + MRV + FC,True,solved,58,0,0.05076269999972283,524,15.0,2290.0
+daily,53,2,Min-conflicts,True,solved,0,0,0.014395599999261321,361,27.0,3450.0
+daily,53,3,BT (plain),True,solved,255,0,0.010702499999752035,228,25.0,3279.0
+daily,53,3,BT + MRV,True,solved,92,0,0.04708389999996143,244,13.0,2039.0
+daily,53,3,BT + FC,True,solved,58,0,0.04128550000041287,388,15.0,2356.0
+daily,53,3,BT + MRV + FC,True,solved,58,0,0.04106930000034481,486,15.0,2243.0
+daily,53,3,Min-conflicts,True,solved,17,0,0.01842709999982617,409,25.0,3067.0
+daily,53,4,BT (plain),True,solved,246,0,0.009600399999726505,207,23.0,3453.0
+daily,53,4,BT + MRV,True,solved,150,0,0.022589500000322005,271,19.0,3067.0
+daily,53,4,BT + FC,True,solved,58,0,0.027579900000091584,357,20.0,3301.0
+daily,53,4,BT + MRV + FC,True,solved,58,0,0.043488099999194674,473,16.0,2660.0
+daily,53,4,Min-conflicts,True,solved,21,0,0.025191099999574362,371,22.0,3123.0
+daily,53,5,BT (plain),True,solved,236,0,0.0055022000005919836,210,22.0,3358.0
+daily,53,5,BT + MRV,True,solved,98,0,0.028959699999177246,257,14.0,2190.0
+daily,53,5,BT + FC,True,solved,58,0,0.03433150000000751,394,17.0,2513.0
+daily,53,5,BT + MRV + FC,True,solved,58,0,0.047760399999788206,478,16.0,2468.0
+daily,53,5,Min-conflicts,True,solved,72,0,0.03056049999941024,450,26.0,3593.0
+daily,53,6,BT (plain),True,solved,271,0,0.010748300000159361,237,24.0,3056.0
+daily,53,6,BT + MRV,True,solved,127,0,0.023895299999821873,267,17.0,2551.0
+daily,53,6,BT + FC,True,solved,58,0,0.03198430000065855,413,18.0,2667.0
+daily,53,6,BT + MRV + FC,True,solved,58,0,0.041652699999758624,520,15.0,2250.0
+daily,53,6,Min-conflicts,True,solved,0,0,0.014004399999976158,357,25.0,3392.0
+daily,53,7,BT (plain),True,solved,240,0,0.008455799999865121,211,26.0,3352.0
+daily,53,7,BT + MRV,True,solved,93,0,0.022765000000617874,244,13.0,2040.0
+daily,53,7,BT + FC,True,solved,58,0,0.037192400000094494,394,18.0,2708.0
+daily,53,7,BT + MRV + FC,True,solved,58,0,0.05476910000015778,469,13.0,2008.0
+daily,53,7,Min-conflicts,True,solved,28,0,0.02039039999999659,417,26.0,3332.0
+daily,53,8,BT (plain),True,solved,227,0,0.008818700000119861,210,23.0,3083.0
+daily,53,8,BT + MRV,True,solved,104,0,0.03372060000037891,243,15.0,2368.0
+daily,53,8,BT + FC,True,solved,58,0,0.041531799999575014,428,15.0,2401.0
+daily,53,8,BT + MRV + FC,True,solved,58,0,0.0657032999997682,479,13.0,2100.0
+daily,53,8,Min-conflicts,True,solved,4,0,0.013245199999801116,350,25.0,3218.0
+daily,53,9,BT (plain),True,solved,260,0,0.007878899999923306,213,24.0,3312.0
+daily,53,9,BT + MRV,True,solved,120,1,0.02941720000035275,248,17.0,2578.0
+daily,53,9,BT + FC,True,solved,58,0,0.04415869999957067,397,16.0,2402.0
+daily,53,9,BT + MRV + FC,True,solved,58,0,0.04705240000021149,447,14.0,2310.0
+daily,53,9,Min-conflicts,True,solved,1,0,0.011990199999672768,343,25.0,3436.0
+stress,128,0,BT (plain),False,assignment limit,20000,1739,0.18716110000059416,520,,
+stress,128,0,BT + MRV,False,assignment limit,20000,1408,0.2590109000002485,580,,
+stress,128,0,BT + FC,False,assignment limit,20000,20000,9.322408600000017,2188,,
+stress,128,0,BT + MRV + FC,False,assignment limit,20000,20000,8.347915500000454,4722,,
+stress,128,0,Min-conflicts,True,solved,1926,0,3.1899491000003763,9197,30.0,4490.0
+stress,128,1,BT (plain),False,assignment limit,20000,2108,0.16287610000017594,486,,
+stress,128,1,BT + MRV,False,assignment limit,20000,1403,0.26692869999988034,573,,
+stress,128,1,BT + FC,False,assignment limit,20000,20000,4.6632101000004695,2280,,
+stress,128,1,BT + MRV + FC,False,assignment limit,20000,20000,14.16960139999992,2945,,
+stress,128,1,Min-conflicts,True,solved,1701,0,2.654606000000058,8373,30.0,4715.0
+stress,128,2,BT (plain),False,assignment limit,20000,1856,0.5007089000000633,437,,
+stress,128,2,BT + MRV,False,assignment limit,20000,1416,0.24925710000024992,613,,
+stress,128,2,BT + FC,False,assignment limit,20000,20000,8.781737199999952,1967,,
+stress,128,2,BT + MRV + FC,False,assignment limit,20000,20000,8.988271899999745,6033,,
+stress,128,2,Min-conflicts,True,solved,832,0,1.3650080999996135,5152,32.0,4605.0
+stress,128,3,BT (plain),False,assignment limit,20000,2150,0.1913593999997829,532,,
+stress,128,3,BT + MRV,False,assignment limit,20000,3365,0.32357109999975364,440,,
+stress,128,3,BT + FC,False,assignment limit,20000,20000,10.286927299999661,2245,,
+stress,128,3,BT + MRV + FC,False,assignment limit,20000,20000,15.559692999999243,9098,,
+stress,128,3,Min-conflicts,True,solved,15458,0,21.310737799999515,54727,31.0,4753.0
+stress,128,4,BT (plain),False,assignment limit,20000,1382,0.18170379999992292,465,,
+stress,128,4,BT + MRV,False,assignment limit,20000,1411,0.2507981999997355,620,,
+stress,128,4,BT + FC,False,assignment limit,20000,20000,12.699600199999622,2830,,
+stress,128,4,BT + MRV + FC,False,assignment limit,20000,20000,10.35585700000047,3985,,
+stress,128,4,Min-conflicts,True,solved,1914,0,3.0867754999999306,10791,31.0,4531.0
+stress,128,5,BT (plain),False,assignment limit,20000,1459,0.1555173000006107,533,,
+stress,128,5,BT + MRV,False,assignment limit,20000,2033,0.1428464000000531,297,,
+stress,128,5,BT + FC,False,assignment limit,20000,20000,13.36249080000016,1918,,
+stress,128,5,BT + MRV + FC,True,solved,5309,5176,2.294255499999963,3542,24.0,3982.0
+stress,128,5,Min-conflicts,True,solved,1122,0,1.7320395999995526,6352,30.0,4444.0
+stress,128,6,BT (plain),False,assignment limit,20000,1658,0.18605680000018765,455,,
+stress,128,6,BT + MRV,False,assignment limit,20000,1395,0.2402204999998503,539,,
+stress,128,6,BT + FC,False,assignment limit,20000,20000,20.313943399999516,2671,,
+stress,128,6,BT + MRV + FC,False,assignment limit,20000,20000,13.790159899999708,8834,,
+stress,128,6,Min-conflicts,True,solved,452,0,0.9521294000005582,3478,30.0,4493.0
+stress,128,7,BT (plain),False,assignment limit,20000,1874,0.20226459999958024,459,,
+stress,128,7,BT + MRV,False,assignment limit,20000,1406,0.25494940000044153,648,,
+stress,128,7,BT + FC,False,assignment limit,20000,20000,15.57282269999996,1772,,
+stress,128,7,BT + MRV + FC,False,assignment limit,20000,20000,10.47427499999958,11099,,
+stress,128,7,Min-conflicts,True,solved,2943,0,4.8737914000003,14444,30.0,4584.0
+stress,128,8,BT (plain),False,assignment limit,20000,2161,0.22895489999973506,564,,
+stress,128,8,BT + MRV,False,assignment limit,20000,2031,0.1367435000001933,313,,
+stress,128,8,BT + FC,False,assignment limit,20000,20000,21.18360610000036,2105,,
+stress,128,8,BT + MRV + FC,False,assignment limit,20000,20000,19.541205499999705,13456,,
+stress,128,8,Min-conflicts,True,solved,1056,0,1.7024648000005982,5384,28.0,4623.0
+stress,128,9,BT (plain),False,assignment limit,20000,1961,0.6135783999998239,426,,
+stress,128,9,BT + MRV,False,assignment limit,20000,2108,0.15271429999938846,402,,
+stress,128,9,BT + FC,False,assignment limit,20000,20000,40.14674139999988,2207,,
+stress,128,9,BT + MRV + FC,False,assignment limit,20000,20000,7.306917899999462,3194,,
+stress,128,9,Min-conflicts,True,solved,2313,0,3.4985940999995364,11063,29.0,4756.0

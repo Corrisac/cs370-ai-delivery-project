@@ -18,6 +18,10 @@ ZONE_ANCHOR = {"centre": (13.6, 10.5), "north": (2, 10.5), "south": (19, 10.5), 
 E = html.escape
 
 
+def van_colour(v):
+    return VAN[v % len(VAN)]
+
+
 def css():
     return (UI / "style.css").read_text(encoding="utf-8")
 
@@ -52,8 +56,8 @@ def citymap(payload):
 
 def day_payload(city, log, start_slot=0, autoplay=False):
     w, d = log.world, log.day_obj
-    dis = {x["slot"]: x for x in city.project["disruptions"]}
-    broken_from = {x["target"]: x["slot"] for x in city.project["disruptions"] if x["type"] == "vehicle_breakdown"}
+    dis = {x["slot"]: x for x in log.disruptions}
+    broken_from = {x["target"]: x["slot"] for x in log.disruptions if x["type"] == "vehicle_breakdown"}
     slots = []
     for t, rec in enumerate(log.frames):
         weather = STATES["weather"][w.weather[t]]
@@ -91,7 +95,7 @@ def day_payload(city, log, start_slot=0, autoplay=False):
             event_zones=events, swarm_zones=["centre"] if swarm else [], zone_labels=labels,
             tunnels_closed=closed, glyphs=glyphs, tip=tip))
     p = _base(city)
-    p.update(mode="day", slots=slots, start_slot=start_slot, slot_time=240, speeds=[6, 14, 30], autoplay=autoplay,
+    p.update(mode="day", slots=slots, start_slot=start_slot, slot_time=log.slot_time, speeds=[6, 14, 30], autoplay=autoplay,
              corner_label=f"Day {log.day} · {log.config}",
              vans=[dict(id=v, name=f"van {v}") for v in range(city.project["fleet_size"])])
     return p
@@ -129,7 +133,7 @@ def game_payload(city, game_log):
              corner_label="Task 1 · van vs rival",
              vans=[dict(id=0, name="our van")],
              slots=[dict(title=f"{res}<em> · {game_log.turns} rounds</em>", corner=f"{res} <em>in {game_log.turns}</em>",
-                         cond=[("result", game_log.result), ("delivered", f"{game_log.delivered} / 3"),
+                         cond=[("result", game_log.result), ("delivered", f"{game_log.delivered} / {len(city.stops)}"),
                                ("slips", game_log.slips), ("searches", game_log.searches)],
                          alerts=[], kv=True, frames=frames, van_ids=[0], marks=marks,
                          event_zones=[], swarm_zones=[], zone_labels=[], tunnels_closed=False, glyphs=[], tip="")])
@@ -149,7 +153,7 @@ def hero(city, stamp_members, day, config):
   </div>
   <div class="ct-meta">
     <div>City<b>{city.n} × {city.n}</b></div><div>Fleet<b>{city.project['fleet_size']} vans</b></div><div>Parcels<b>{city.project['parcels_per_day']}/day</b></div>
-    <div>Slots<b>{city.project['horizon_slots']}</b></div><div>Risk λ<b>{city.project['risk_lambda']}</b></div><div>Showing<b>Day {day} · {config}</b></div>
+    <div>Slots<b>{city.project['horizon_slots']}</b></div><div>Risk <span style="text-transform:none">λ</span><b>{city.project['risk_lambda']}</b></div><div>Showing<b>Day {day} · {config}</b></div>
   </div>
 </div>"""
 
@@ -195,13 +199,10 @@ def kpis(log, base, base_name="C0"):
 def schedule_grid(log, city):
     d = log.day_obj
     H, F = d.horizon, d.fleet
-    broken = {x["target"]: x["slot"] for x in city.project["disruptions"] if x["type"] == "vehicle_breakdown"}
-    dis = {x["slot"]: x["type"].replace("_", " ") for x in city.project["disruptions"]}
+    broken = {x["target"]: x["slot"] for x in log.disruptions if x["type"] == "vehicle_breakdown"}
+    dis = {x["slot"]: x["type"].replace("_", " ") for x in log.disruptions}
     trips = {(t["van"], t["slot"]): t for t in log.trips}
-    charged = {}
-    for v, c in (log.charge or {}).items():
-        if c is not None:
-            charged[(v, c)] = True
+    charged, limit = set(log.charges), log.slot_time
     head = "".join(
         f'<div class="sh{" closed" if t in d.tunnel_closed else ""}"><b>{t:02d}</b>'
         f'<span>{"tunnels shut" if t in d.tunnel_closed else "&nbsp;"}</span>'
@@ -216,17 +217,17 @@ def schedule_grid(log, city):
                 continue
             tr = trips.get((v, t))
             if tr:
-                over = tr["time"] > 240
-                w = min(100, tr["time"] / 240 * 100)
-                cells += (f'<div class="sc trip {cls}" style="--c:{VAN[v]}" title="van {v}, slot {t}: {tr["parcels"]} parcels, '
-                          f'route cost {tr["cost"]:.0f}, time {tr["time"]:.0f} of 240">'
+                over = tr["time"] > limit
+                w = min(100, tr["time"] / limit * 100)
+                cells += (f'<div class="sc trip {cls}" style="--c:{van_colour(v)}" title="van {v}, slot {t}: {tr["parcels"]} parcels, '
+                          f'route cost {tr["cost"]:.0f}, time {tr["time"]:.0f} of {limit:.0f}">'
                           f'<b>{tr["parcels"]}</b><span>cost {tr["cost"]:.0f}</span>'
                           f'<i class="{"over" if over else ""}" style="width:{w:.0f}%"></i></div>')
             elif (v, t) in charged:
                 cells += f'<div class="sc charge {cls}" title="van {v} charges in slot {t}"><span>⚡ charge</span></div>'
             else:
                 cells += f'<div class="sc {cls}"></div>'
-        rows += f'<div class="sv"><i style="background:{VAN[v]}"></i>VAN {v}</div>{cells}'
+        rows += f'<div class="sv"><i style="background:{van_colour(v)}"></i>VAN {v}</div>{cells}'
     return f"""
 <style>
 .sg{{display:grid;grid-template-columns:86px repeat({H},1fr);gap:5px;font-family:var(--mono)}}
@@ -275,7 +276,7 @@ def delivery_bars(log, horizon):
         tot = on[t] + late[t]
         if tot:
             bars += f'<text x="{x + step * bw / 2:.1f}" y="{y0 - h1 - h2 - 7:.1f}" text-anchor="middle" font-size="10" fill="#a19d94" font-family="JetBrains Mono">{tot}</text>'
-        bars += f'<text x="{x + step * bw / 2:.1f}" y="{Hh - 8}" text-anchor="middle" font-size="10" fill="#6d6a64" font-family="JetBrains Mono">{t:02d}</text>'
+        bars += f'<text x="{x + step * bw / 2:.1f}" y="{Hh - 8}" text-anchor="middle" font-size="10" fill="#8a867e" font-family="JetBrains Mono">{t:02d}</text>'
     return f"""<svg viewBox="0 0 {W} {Hh}" width="100%" style="display:block">
 <line x1="{pad}" x2="{W - pad}" y1="{Hh - 26}" y2="{Hh - 26}" stroke="#2e323a"/>{bars}</svg>
 <div style="display:flex;gap:16px;font-family:var(--mono);font-size:11px;color:var(--ink2);margin-top:4px">
@@ -322,8 +323,8 @@ def risk_map(city, zone_risk, lam):
     return f"""<svg viewBox="-4 -4 {W + 8} {W + 58}" width="100%" style="display:block;max-height:640px">
 <defs><linearGradient id="rg">{grad}</linearGradient></defs>{cells}{depot}{stops}{labels}
 <rect x="0" y="{W + 20}" width="{W * .55}" height="8" rx="4" fill="url(#rg)"/>
-<text x="0" y="{W + 44}" font-family="JetBrains Mono" font-size="10" fill="#6d6a64">×1.00</text>
-<text x="{W * .55}" y="{W + 44}" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#6d6a64">×{1 + lam:.2f}</text>
+<text x="0" y="{W + 44}" font-family="JetBrains Mono" font-size="10" fill="#8a867e">×1.00</text>
+<text x="{W * .55}" y="{W + 44}" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#8a867e">×{1 + lam:.2f}</text>
 <text x="{W}" y="{W + 30}" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#a19d94" letter-spacing="1">COST MULTIPLIER 1 + λ·P(DELAY)</text></svg>"""
 
 
@@ -391,11 +392,11 @@ def forest(diffs, metrics, titles):
         W, rowh, left, right = 560, 40, 76, 16
         sx = lambda v: left + (v - lo) / (hi - lo) * (W - left - right)
         H = 14 + len(sub) * rowh
-        rows = f'<line x1="{sx(0):.1f}" x2="{sx(0):.1f}" y1="0" y2="{H - 10}" stroke="#6d6a64" stroke-dasharray="2 3"/>'
+        rows = f'<line x1="{sx(0):.1f}" x2="{sx(0):.1f}" y1="0" y2="{H - 10}" stroke="#8a867e" stroke-dasharray="2 3"/>'
         for i, r in sub.iterrows():
             y = 16 + i * rowh
             sig = r.ci_low > 0 or r.ci_high < 0
-            ink = "#ece9e2" if sig else "#6d6a64"
+            ink = "#ece9e2" if sig else "#8a867e"
             fmt = (lambda v: f"{v:+.3f}") if abs(r.mean_diff) < 2 else (lambda v: f"{v:+,.0f}") if abs(r.mean_diff) > 100 else (lambda v: f"{v:+.1f}")
             rows += (f'<g><title>{r.comparison}: {fmt(r.mean_diff)} [{fmt(r.ci_low)}, {fmt(r.ci_high)}], p = {r.p_value:.3f}</title>'
                      f'<rect x="0" y="{y - 15}" width="{W}" height="{rowh - 4}" fill="transparent"/>'
@@ -406,6 +407,17 @@ def forest(diffs, metrics, titles):
         panels += f"""<div class="ct-card"><div style="font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink2)">{E(title)}</div>
 <svg viewBox="0 0 {W} {H}" width="100%" style="display:block;margin-top:10px">{rows}</svg></div>"""
     return f'<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px">{panels}</div>'
+
+
+def zone_rates(zones):
+    """One row per zone: on-time rate (95% interval) of C0, C1 and C2."""
+    head = "".join(f'<div class="h">{t}</div>' for t in ("Zone", "Parcels / day", "C0", "C1", "C2", "C2 − C1"))
+    rows = ""
+    for _, r in zones.iterrows():
+        cells = "".join(f'<div><b>{100 * r[c]:.0f}%</b> <small>± {100 * r[f"{c} ±95%"]:.0f}</small></div>' for c in ("C0", "C1", "C2"))
+        rows += (f'<div>{ZONE_WORD[r["zone"]]}</div><div>{r["parcels_per_day"] + 1e-9:.1f}</div>{cells}'
+                 f'<div>{100 * r["C2 - C1"]:+.1f} <small>[{100 * r["ci_low"]:.1f}, {100 * r["ci_high"]:.1f}] pts</small></div>')
+    return f'<div class="ct-card ct-zones">{head}{rows}</div>'
 
 
 def dispatcher_scores(ds):
@@ -447,14 +459,17 @@ def trace(entry):
 <div>{calls}{f'<div class="ct-answer">{E(answer)}</div>' if answer else ''}</div></div>"""
 
 
-def disruptions(items):
+def disruptions(items, on=True):
     """Scripted disruptions of the instance, as chips under a label that matches the other controls."""
-    kind = {"rival_swarm": "bad", "vehicle_breakdown": "warn", "rush_parcel": "warn"}
+    kind = {"rival_swarm": "bad", "vehicle_breakdown": "warn", "rush_parcel": "warn", "depot_outage": "bad", "road_closure": "warn"}
+    if not on:
+        return ('<div class="ct-dis"><div class="ct-label">Scripted disruptions</div><div class="row">'
+                '<span class="ct-chip">switched off · a normal day</span></div></div>')
     chips = "".join(f'<span class="ct-chip {kind.get(d["type"], "")}"><b>slot {d["slot"]}</b> {E(d["type"].replace("_", " "))}</span>'
                     for d in items)
     return f'<div class="ct-dis"><div class="ct-label">Scripted disruptions</div><div class="row">{chips}</div></div>'
 
 
-def footer(instance_id):
+def footer(stamp):
     return (f'<div class="ct-foot"><span>CS-370 Artificial Intelligence · Smart City Delivery Control Tower</span>'
-            f'<span>Instance {E(instance_id)}</span></div>')
+            f'<span>{E(stamp)}</span></div>')

@@ -1,6 +1,8 @@
 """Fog twist: a model-based agent that plans on what it has seen and replans.
 
-The agent sees cells within Chebyshev distance `fog_radius`. Its internal model
+The agent sees cells within Chebyshev distance `fog_radius`. The tunnel network is
+public knowledge, like a metro map: the agent knows every tunnel end from the start,
+and fog hides only terrain and blocked cells. Its internal model
 is a belief cost map: cells it has seen have their true cost (inf if blocked),
 cells it has not seen are assumed to be free road (cost c_min). Assuming the
 cheapest case keeps the plan optimistic, so the agent explores toward unknown

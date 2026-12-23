@@ -8,10 +8,11 @@
     python run_all.py task1      # project Task 1 only (rival game, about 2 minutes)
     python run_all.py task2      # project Task 2 only (fleet scheduling CSP, about 5 minutes)
     python run_all.py task3      # project Task 3 only (Bayesian risk network, under a minute)
-    python run_all.py task4      # project Task 4 only (C0/C1/C2 over 10 days + dispatcher tests)
+    python run_all.py task4      # project Task 4 only (C0/C1/C2 over 40 days + dispatcher tests, about 2 minutes)
+    python run_all.py dispatcher # only the 10 dispatcher requests (under a minute)
 
-Viva parameter changes go in OVERRIDES, for example
-    OVERRIDES = {"terrain_cost": {"mud": 9}, "delivery_stops": [[15, 1], [21, 17], [0, 1]]}
+Viva parameter changes go in settings.py. Runs with a change are written to
+results_viva/, so the results behind the reports stay as they are.
 """
 import sys
 from pathlib import Path
@@ -23,7 +24,8 @@ import numpy as np
 import pandas as pd
 
 from members import STAMP
-from delivery.instance import load_city
+from settings import OVERRIDES
+from delivery.instance import our_city
 from delivery.costmap import cost_map_vectorised, benchmark
 from delivery.reflex import run_reflex, all_tie_break_orders
 from delivery.viz import plot_city, stamp_figure, schedule_chart
@@ -37,10 +39,9 @@ from delivery.risk import RiskModel, STATES as BN_STATES, PARENTS as BN_PARENTS,
 from delivery import task4 as T4
 from delivery.control import ControlTower
 
-OVERRIDES = {}
-
-OEL_OUT = Path("results/oel")
-PROJECT_OUT = Path("results/project")
+RESULTS = Path("results_viva" if OVERRIDES else "results")
+OEL_OUT = RESULTS / "oel"
+PROJECT_OUT = RESULTS / "project"
 
 
 def say(*msg):
@@ -127,7 +128,7 @@ def oel_part_b(city):
     fig, ax = plt.subplots(1, 2, figsize=(10, 4))
     ax[0].plot(df.depth_moves, df["A*_nodes_stored"], "o-", label="A* (PTM)")
     ax[0].plot(df.depth_moves, df.IDS_nodes_stored, "s-", label="IDS")
-    ax[0].axhline(100, color="grey", ls="--", label="memory cap (100 nodes)")
+    ax[0].axhline(B.MEMORY_CAP, color="grey", ls="--", label=f"memory cap ({B.MEMORY_CAP} nodes)")
     ax[0].set(xlabel="solution depth (moves)", ylabel="max nodes stored", title="Memory")
     ax[1].semilogy(df.depth_moves, df["A*_expanded"], "o-", label="A* (PTM)")
     ax[1].semilogy(df.depth_moves, df.IDS_expanded, "s-", label="IDS")
@@ -141,7 +142,7 @@ def oel_part_b(city):
     plt.close(fig)
 
     # Twists in action: fog radius and melting ice cream
-    df, trails = B.fog_study()
+    df, trails = B.fog_study(city)
     save_table(df, "B_fog", OEL_OUT)
     plot_city(city, paths={f"fog radius {city.fog_radius} (cost "
                            f"{df.set_index('fog_radius').path_cost[city.fog_radius]:.0f})":
@@ -223,7 +224,7 @@ def project_task1(city):
     ax.set_yscale("log")
     ax.set_xlabel("search depth (plies)")
     ax.set_ylabel("nodes searched per move (mean, 95% CI)")
-    ax.set_title("Task 1: nodes searched, 20 mid-game positions")
+    ax.set_title(f"Task 1: nodes searched, {per.position.nunique()} mid-game positions")
     ax.grid(alpha=0.3)
     ax.legend()
     stamp_figure(fig)
@@ -246,8 +247,9 @@ def project_task1(city):
     games.to_csv(out / "T1_games.csv", index=False)
     summary = T1.summarise_games(games)
     save_table(summary, "T1_results", out)
-    mm = games[games.policy == "Minimax d=5, tuned"].result.tolist()
-    ab = games[games.policy == "Alpha-Beta d=5 (no ordering), tuned"].result.tolist()
+    d = city.adversary_search_depth
+    mm = games[games.policy == f"Minimax d={d}, tuned"].result.tolist()
+    ab = games[games.policy == f"Alpha-Beta d={d} (no ordering), tuned"].result.tolist()
     say(f"Minimax and Alpha-Beta (same move order) gave identical games: {mm == ab}")
 
     fig, ax = plt.subplots(figsize=(8.5, 4.8))
@@ -259,7 +261,7 @@ def project_task1(city):
                color=colour, edgecolor="black", lw=0.4, label=res)
     ax.set_xticks(list(x))
     ax.set_xticklabels(summary.policy, rotation=30, ha="right", fontsize=8)
-    ax.set_ylabel("% of 60 games (95% Wilson CI)")
+    ax.set_ylabel(f"% of {len(T1.EVAL_SEEDS)} games (95% Wilson CI)")
     ax.set_title("Task 1: game results per van policy")
     ax.legend()
     ax.grid(axis="y", alpha=0.3)
@@ -269,7 +271,7 @@ def project_task1(city):
     plt.close(fig)
 
     # 4. one recorded game: a win for the tuned van
-    tuned_games = games[(games.policy == "Alpha-Beta d=5, tuned") & (games.result == "win")]
+    tuned_games = games[(games.policy == f"Alpha-Beta d={d}, tuned") & (games.result == "win")]
     seed = int(tuned_games.seed.iloc[0]) if len(tuned_games) else 0
     log = play_game(game, seed, w=tuned, record=True)
     plot_city(city, {"our van": log.van_path, "rival": log.rival_path},
@@ -279,14 +281,16 @@ def project_task1(city):
 
 def project_task2(city):
     say("=== Project Task 2: fleet scheduling CSP ===")
-    from delivery.fleet import SLOT_BUDGET, BATTERY
+    from delivery.fleet import make_planners, trip_limits
+    planners = make_planners(city)
+    budget, battery = trip_limits(city, planners)
     ext = city.project
     say(f"fleet {ext['fleet_size']}, capacity {ext['vehicle_capacity']}, capabilities {ext['vehicle_capabilities']}, "
         f"{ext['parcels_per_day']} parcels/day, stress {ext['stress_test_parcels']}, {ext['horizon_slots']} slots, "
         f"window {ext['time_window_width_slots']}, {ext['charging_bays']} charging bay(s); "
-        f"trip budget {SLOT_BUDGET}, battery {BATTERY}")
+        f"trip budget {budget}, battery {battery:.0f}")
     out = PROJECT_OUT
-    runs, keep = T2.run(city)
+    runs, keep = T2.run(city, planners)
     runs.to_csv(out / "T2_runs.csv", index=False)
     save_table(T2.summarise(runs), "T2_results", out)
 
@@ -402,10 +406,12 @@ def project_task4(city):
     out = PROJECT_OUT
     tower = ControlTower(city)
     say(f"disruptions: {city.project['disruptions']}")
-    runs = T4.run_days(tower)
+    runs, zones = T4.run_days(tower)
     runs.to_csv(out / "T4_days.csv", index=False)
     summary = T4.summarise(runs)
     save_table(summary, "T4_configs", out)
+    zones.to_csv(out / "T4_zones_per_day.csv", index=False)
+    save_table(T4.zone_table(zones), "T4_zones", out)
     diffs = pd.concat([T4.paired(runs, "C0", "C1"), T4.paired(runs, "C1", "C2"), T4.paired(runs, "C0", "C2")])
     save_table(diffs, "T4_paired_differences", out)
     ci_bar_chart(summary, "config", ["on_time_rate", "route_cost", "interceptions", "delay_time"],
@@ -416,13 +422,24 @@ def project_task4(city):
     log = tower.run_day("C2", 0, record=True)
     for line in log.events:
         say(line)
-    slot = 4
+    # the slot of the breakdown if there is one, otherwise the busiest slot
+    broke = [e for e in city.project["disruptions"] if e["type"] == "vehicle_breakdown"]
+    trips_in = [t["slot"] for t in log.trips]
+    slot = broke[0]["slot"] if broke and broke[0]["slot"] in trips_in else max(set(trips_in), key=trips_in.count)
+    note = f" (after van {broke[0]['target']} broke down)" if broke and slot == broke[0]["slot"] else ""
     paths = {f"van {t['van']} ({t['parcels']}p)": t["path"] for t in log.trips if t["slot"] == slot}
     rivals = log.rival_tracks[slot]
     paths.update({f"rival {k + 1}": tr for k, tr in enumerate(rivals[:1])})
-    plot_city(city, dict(list(paths.items())[:4]), title=f"Task 4: day 0, C2, slot {slot} (after van 1 broke down)",
-              out=out / "T4_day0_slot4.png")
+    plot_city(city, dict(list(paths.items())[:4]), title=f"Task 4: day 0, C2, slot {slot}{note}",
+              out=out / "T4_day0_trips.png")
 
+    project_dispatcher(city, tower)
+
+
+def project_dispatcher(city, tower=None):
+    say("=== Project Task 4: dispatcher, 10 test requests ===")
+    out = PROJECT_OUT
+    tower = tower or ControlTower(city)
     from delivery.dispatcher import evaluate_dispatchers, summarise_dispatchers
     table, summary_d = evaluate_dispatchers(city, tower)
     old = out / "T4_dispatcher_tests.csv"
@@ -441,7 +458,9 @@ def project_task4(city):
 def main(parts):
     OEL_OUT.mkdir(parents=True, exist_ok=True)
     PROJECT_OUT.mkdir(parents=True, exist_ok=True)
-    city = load_city(OVERRIDES)
+    city = our_city()
+    if OVERRIDES:
+        say(f"CHANGED PARAMETERS: {OVERRIDES}; outputs go to {RESULTS}/")
     if "oel" in parts or "viva" in parts:
         oel_part_a(city)
         oel_part_b(city)
@@ -455,7 +474,9 @@ def main(parts):
         project_task3(city)
     if "project" in parts or "task4" in parts:
         project_task4(city)
-    say("done; outputs in results/")
+    if "dispatcher" in parts:
+        project_dispatcher(city)
+    say(f"done; outputs in {RESULTS}/")
 
 
 if __name__ == "__main__":

@@ -2,9 +2,9 @@ Syed Muhammad Ali Jawwad (510557) | Muhammad Aashir Aslam (506616) | Ameer Usman
 
 |   memory_cap_nodes | A*_outcome   |   A*_cost |   A*_expanded |
 |-------------------:|:-------------|----------:|--------------:|
-|                100 | memory limit |   nan     |            57 |
-|                250 | memory limit |   nan     |           151 |
-|                500 | memory limit |   nan     |           414 |
-|               1000 | memory limit |   nan     |           792 |
-|               1500 | memory limit |   nan     |          1211 |
+|                100 | memory limit |   nan     |            69 |
+|                250 | memory limit |   nan     |           199 |
+|                500 | memory limit |   nan     |           453 |
+|               1000 | memory limit |   nan     |           908 |
+|               1500 | memory limit |   nan     |          1330 |
 |               2500 | solved       |   242.000 |          1386 |

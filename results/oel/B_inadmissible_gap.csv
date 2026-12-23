@@ -1,3 +1,3 @@
 heuristic,path_cost,nodes_expanded,runtime_ms,stop_order
-A* + PTM (admissible),242.0,1386,12.538300012238324,"(21, 17) -> (15, 1) -> (0, 1)"
-A* + sum-of-distances x mean cost (inadmissible),289.0,566,3.2053000177256763,"(15, 1) -> (21, 17) -> (0, 1)"
+A* + PTM (admissible),242.0,1386,14.181000000462518,"(21, 17) -> (15, 1) -> (0, 1)"
+A* + sum-of-distances x mean cost (inadmissible),289.0,566,3.673999999591615,"(15, 1) -> (21, 17) -> (0, 1)"

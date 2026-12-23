@@ -1,7 +1,9 @@
 """The two entry points the project brief asks the OEL code to expose (Section 1):
 
-    plan(start, goals) -> (route, cost)   route = list of cells, our A* + PTM planner
-    cost(a, b)        -> float            cheapest travel cost from cell a to cell b
+    plan(start, goals) -> route   list of cells, from our A* + PTM planner
+    cost(a, b)         -> float   cheapest travel cost from cell a to cell b
+
+Planner.plan is the same search and also returns the route's cost.
 
 Every project task calls these instead of re-implementing search. A Planner can
 be built on any cost map, so Task 3 builds one on the risk-aware costs and the
@@ -107,6 +109,28 @@ class Planner:
             return None, float("inf")
         return [(r, c) for r, c, _ in res.states], res.cost
 
+    def plan_first(self, start, first, goals):
+        """Like plan, but `first` must be delivered before any other goal.
+
+        First leg: cheapest path to `first` that does not pass through another goal, at
+        melting prices if the ice cream is among the goals (it is on board all the way).
+        Then plan() orders the rest. Fixing the first stop splits the problem there, so
+        the two optimal parts make the optimal whole."""
+        start, first = tuple(start), tuple(first)
+        rest = [tuple(g) for g in goals if tuple(g) != first]
+        melt = self.city.melt_penalty if self.city.ice_cream_stop in {first, *rest} else 0
+        cm = self.cost_map + melt
+        for g in rest:
+            cm[g] = np.inf
+        leg = Planner(replace(self.city, start=start, stops=[first], ice_cream_stop=first, melt_penalty=0,
+                              terrain_cost={k: v + melt for k, v in self.city.terrain_cost.items()},
+                              tunnel_cost=self.city.tunnel_cost + melt), cost_map=cm)
+        route, total = leg.plan(start, [first])
+        if route is None or not rest:
+            return route, total
+        tail, c = self.plan(first, rest)
+        return (route + tail[1:], total + c) if tail else (None, float("inf"))
+
 
 _default = None
 
@@ -114,13 +138,14 @@ _default = None
 def default_planner():
     global _default
     if _default is None:
-        from delivery.instance import load_city
-        _default = Planner(load_city())
+        from delivery.instance import our_city
+        _default = Planner(our_city())
     return _default
 
 
 def plan(start, goals):
-    return default_planner().plan(start, goals)
+    """The route (list of cells) that visits every goal."""
+    return default_planner().plan(start, goals)[0]
 
 
 def cost(a, b):

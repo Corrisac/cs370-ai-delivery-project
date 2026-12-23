@@ -5,3 +5,4 @@ grid_*.npy
 .claude/
 .env
 node_modules/
+results_viva/

@@ -19,7 +19,7 @@ from delivery.instance import load_city
 from delivery.problem import DeliveryProblem
 from delivery.search import bfs, ucs, dls, ids, greedy, astar
 from delivery.heuristics import heuristic_set, ablation_set, make_ptm
-from delivery.partb import measure
+from delivery.partb import measure                    # median runtime of 3 runs + peak memory
 
 N_SCENARIOS = 20
 SCENARIO_IDS_BUDGET = 30_000      # IDS/DLS expansion cap per scenario (they almost never finish;

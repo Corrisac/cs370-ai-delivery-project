@@ -3,6 +3,20 @@
 // Build: node report/build_report.js report/content_oel.js report/CS370_OEL_Report.docx
 const F = "results/oel/";
 
+// Timings and memory are read from the result tables, so the report always shows the numbers of the last run.
+const fs = require("fs");
+const path = require("path");
+function rows(name) {
+  const [head, ...lines] = fs.readFileSync(path.resolve(__dirname, "..", F, name + ".csv"), "utf8").trim().split(/\r?\n/);
+  const split = (l) => l.match(/("[^"]*"|[^,]*)(,|$)/g).slice(0, head.split(",").length).map((c) => c.replace(/,$/, "").replace(/^"|"$/g, ""));
+  const keys = split(head);
+  return lines.map((l) => Object.fromEntries(split(l).map((c, i) => [keys[i], c])));
+}
+const get = (name, key, col, digits = 0) => Number(rows(name).find((r) => Object.values(r)[0].startsWith(key))[col])
+  .toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const pm = (name, key, col, digits = 0) => `${get(name, key, col, digits)} ± ${get(name, key, col + " ±95%", digits)}`;
+const CA = "C_algorithms_summary", CH = "C_heuristics_summary", BA = "B_algorithms", BH = "B_heuristics", CM = "A_costmap_benchmark";
+
 module.exports = {
   stamp: "Syed Muhammad Ali Jawwad (510557) | Muhammad Aashir Aslam (506616) | Ameer Usman (509042)",
   title: "Autonomous Delivery Agent in a Foggy City with Teleport Tunnels and Melting Ice Cream: Modelling and Informed Search",
@@ -39,24 +53,22 @@ module.exports = {
     { h2: "Twists" },
     { p: "The generator assigned teleport tunnels and fog; the instructor approved our third twist, melting ice " +
       "cream. Each changes the state, the transitions or the cost function (Table I). All settings are parameters, " +
-      "so a change at the viva is one line in `OVERRIDES` of `run_all.py`." },
+      "so a change at the viva is one line in `settings.py`." },
     { table: { caption: "The three twists", cols: [0.95, 2.3, 2.05], align: ["l", "l", "l"], head: ["Twist", "Rule", "What it changes"], rows: [
       ["Teleport tunnels", "T1 (18, 2) ↔ (12, 18) and T2 (15, 6) ↔ (20, 13); standing on an end, jump to the other for cost 3", "transitions: non-local edges, so grid distance is no longer a lower bound"],
-      ["Fog", "the agent sees only cells within Chebyshev distance 2 (a 5×5 window)", "observability: the agent must remember the cells it has seen"],
+      ["Fog", "the agent sees only cells within Chebyshev distance 2 (a 5×5 window)", "observability: terrain and walls are hidden until seen, so the agent must remember them; the tunnel map is known"],
       ["Melting ice cream (ours)", "the parcel for (0, 1), the stop farthest from the depot, melts: +1 on every move or jump until it is delivered", "cost: a move’s cost depends on what is delivered; the best stop order can change"],
     ] } },
     { h2: "Cost Map" },
     { p: "The grid is a NumPy array of terrain codes; the cost map is one lookup, `lut[grid]`, masked to infinity on " +
-      "blocked cells [8]. A plain Python loop gives an identical map (asserted). Best of five runs, the vectorised " +
-      "version is 5× faster on our 484 cells, 42× on a random 100×100 grid and 23× on 1000×1000 (200 ms against " +
-      "8.5 ms). On our city both take well under a millisecond; the gap matters when maps are rebuilt many times, " +
+      "blocked cells [8]. A plain Python loop gives an identical map (asserted). Best of five runs, the vectorised version is " + get(CM, "our city", "speedup") + "× faster on our 484 cells, " + get(CM, "random 100x100", "speedup") + "× on a random 100×100 grid and " + get(CM, "random 1000", "speedup") + "× on 1000×1000 (" + get(CM, "random 1000", "loop_ms") + " ms against " + get(CM, "random 1000", "vectorised_ms", 1) + " ms). On our city both take well under a millisecond; the gap matters when maps are rebuilt many times, " +
       "as in the 21 cities of Section IV." },
     { h2: "PEAS and Environment" },
     { table: { caption: "PEAS of the delivery agent", cols: [1.05, 4.25], align: ["l", "l"], head: ["", "Description"], rows: [
       ["Performance", "all 3 parcels delivered; total cost (terrain + 3 per jump + 1 per move while the ice cream is on board) as low as possible; no illegal move; few fog replans; time and memory within limits"],
       ["Environment", "22×22 city, four terrains, blocked cells, depot, 3 stops (one ice cream), 2 tunnels, fog beyond 2 cells"],
       ["Actuators", "move N, S, E or W; jump through a tunnel; drop a parcel at a stop"],
-      ["Sensors", "own position; a scanner for terrain, obstacles and tunnel ends within radius 2; the delivered-parcel list"],
+      ["Sensors", "own position; a scanner for terrain and obstacles within radius 2; a map of the tunnel network; the delivered-parcel list"],
     ] } },
     { table: { caption: "Environment classification", cols: [1.0, 1.15, 3.15], align: ["l", "l", "l"], head: ["Property", "Our city", "Why"], rows: [
       ["Observable", "**partially**", "fog hides everything beyond a 5×5 window"],
@@ -121,33 +133,32 @@ module.exports = {
       "relaxed step. Every real step is also a relaxed step with c′ ≤ c, so h(n) ≤ c(n, n′) + h(n′)." },
     { p: "**Checked on our city.** We computed the true cost-to-go h* of all 3,056 states by a backward Dijkstra [7] " +
       "from the goal states and tested h ≤ h* on every state and h(s) ≤ c(s, s′) + h(s′) on every edge (Table V)." },
-    { table: { caption: "Heuristics on our city and over 21 cities", cols: [1.75, 0.65, 0.65, 0.5, 0.85, 0.9],
-      align: ["l", "c", "c", "c", "r", "r"], head: ["Heuristic", "Admiss.", "Consist.", "h/h*", "Expanded", "Optimal"], rows: [
-      ["zero (= UCS)", "yes", "yes", "0.00", "2,248", "21/21"],
-      ["B1 textbook, nearest stop", "**no**", "no", "0.34", "1,742", "**16/21**"],
-      ["B2 textbook, farthest stop", "**no**", "no", "0.43", "1,595", "**16/21**"],
-      ["B1t tunnel-aware, nearest", "yes", "yes", "0.28", "1,872", "21/21"],
-      ["B2t tunnel-aware, farthest", "yes", "yes", "0.35", "1,823", "21/21"],
-      ["**PTM (ours)**", "**yes**", "**yes**", "**0.50**", "**1,386**", "**21/21**"],
-    ], note: "B1, B2: Manhattan distance × c_min. h/h*: mean over all states. Expanded: A* on our city. Optimal: cities of 21 where A* was optimal. B1 and B2 overestimate in 62 states, by up to 19." } },
+    { table: { caption: "Heuristics on our city (A* cost 242 with each)", cols: [1.2, 0.55, 0.6, 0.5, 0.95, 0.6, 0.65],
+      align: ["l", "c", "c", "c", "r", "r", "r"], head: ["Heuristic", "Adm.", "Cons.", "h/h*", "Expanded", "Time (ms)", "Mem. (KiB)"], rows: [
+      ["zero (= UCS)", "yes", "yes", "0.00", "2,248", get(BH, "zero", "runtime_ms", 1), get(BH, "zero", "peak_memory_kib")],
+      ["B1 nearest", "**no**", "no", "0.34", "1,742", get(BH, "B1 ", "runtime_ms", 1), get(BH, "B1 ", "peak_memory_kib")],
+      ["B2 farthest", "**no**", "no", "0.43", "1,595", get(BH, "B2 ", "runtime_ms", 1), get(BH, "B2 ", "peak_memory_kib")],
+      ["B1t nearest", "yes", "yes", "0.27", "1,872", get(BH, "B1t", "runtime_ms", 1), get(BH, "B1t", "peak_memory_kib")],
+      ["B2t farthest", "yes", "yes", "0.34", "1,823", get(BH, "B2t", "runtime_ms", 1), get(BH, "B2t", "peak_memory_kib")],
+      ["**PTM (ours)**", "**yes**", "**yes**", "**0.50**", "**1,386**", get(BH, "PTM", "runtime_ms", 1), get(BH, "PTM", "peak_memory_kib")],
+    ], note: "Adm./Cons.: admissible, consistent. B1, B2: textbook, Manhattan distance to the nearest or farthest stop × c_min; B1t, B2t: the same, tunnel-aware. h/h*: mean over all states. B1 and B2 overestimate in 62 states, by up to 19. Time: median of 3 runs. Memory: peak (tracemalloc)." } },
     { p: "The textbook baselines B1 and B2 are **not admissible in our city**: near a tunnel end a jump is cheaper than " +
       "any walk, so Manhattan distance overestimates by up to 19. They still found the optimum on our city, but " +
       "in 5 of the 21 cities of Section IV they did not (up to 3% worse). Made tunnel-aware (B1t, B2t) they are " +
-      "admissible but weak. PTM is the most informed admissible heuristic: 24% fewer expansions than B2t and 38% " +
-      "fewer than UCS on our city." },
+      "admissible but weak. PTM is the most informed admissible heuristic: 24% fewer expansions than B2t and 38% fewer than UCS on our city, for the same peak memory, because Python’s hash tables grow in doublings and all these searches end in the same size." },
 
     // ------------------------------------------------------------------ IV
     { h1: "Results" },
     { h2: "Our City" },
-    { table: { caption: "Six algorithms on our city", cols: [1.15, 0.6, 0.6, 1.05, 1.0], align: ["l", "r", "r", "r", "r"],
-      head: ["Algorithm", "Cost", "Moves", "Expanded", "Max stored"], rows: [
-      ["BFS", "273", "48", "1,852", "1,997"],
-      ["UCS", "**242**", "51", "2,248", "2,340"],
-      ["DLS (limit 48)", "–", "–", "300,000 (cap)", "240"],
-      ["IDS", "–", "–", "300,000 (cap)", "75"],
-      ["Greedy (PTM)", "268", "56", "**65**", "159"],
-      ["A* (PTM)", "**242**", "51", "1,386", "1,753"],
-    ] } },
+    { table: { caption: "Six algorithms on our city", cols: [1.1, 0.5, 0.7, 1.1, 0.7, 0.65, 0.65], align: ["l", "r", "r", "r", "r", "r", "r"],
+      head: ["Algorithm", "Cost", "Moves", "Expanded", "Max stored", "Time (ms)", "Mem. (KiB)"], rows: [
+      ["BFS", "273", "48", "1,852", "1,923", get(BA, "BFS", "runtime_ms", 1), get(BA, "BFS", "peak_memory_kib")],
+      ["UCS", "**242**", "51", "2,248", "2,292", get(BA, "UCS", "runtime_ms", 1), get(BA, "UCS", "peak_memory_kib")],
+      ["DLS (limit 48)", "–", "–", "300,000 (cap)", "174", get(BA, "DLS", "runtime_ms", 1), get(BA, "DLS", "peak_memory_kib")],
+      ["IDS", "–", "–", "300,000 (cap)", "58", get(BA, "IDS", "runtime_ms", 1), get(BA, "IDS", "peak_memory_kib")],
+      ["Greedy (PTM)", "268", "56", "**65**", "112", get(BA, "Greedy", "runtime_ms", 1), get(BA, "Greedy", "peak_memory_kib")],
+      ["A* (PTM)", "**242**", "51", "1,386", "1,563", get(BA, "A*", "runtime_ms", 1), get(BA, "A*", "peak_memory_kib")],
+    ], note: "Max stored: states held at once, each counted once (frontier and explored for BFS, UCS, greedy and A*; the current path and its untried siblings for DLS and IDS)." } },
     { p: "UCS and A* both return the optimum, 242 (Table VI, Fig. 2): deliver (21, 17), take tunnel T2 from (20, 13) " +
       "to (15, 6), deliver (15, 1) and finish with the ice cream at (0, 1). A* expands 38% fewer nodes. BFS finds " +
       "the fewest moves but ignores terrain and costs 13% more; greedy search expands only 65 nodes but costs 11% " +
@@ -160,25 +171,20 @@ module.exports = {
       "2.4× fewer, but returns cost 289: **47 more (+19.4%)**. It serves the nearest stop (15, 1) first, jumps " +
       "through T2 for (21, 17) and must cross the west side again for the ice cream, which melts all the way." },
     { p: "**IDS under a memory limit.** IDS never finishes the full problem, so we used single-delivery sub-problems " +
-      "2 to 16 moves deep with a cap of 100 stored nodes (Table VII, Fig. 3). IDS stores only its path, so its " +
-      "memory grows linearly and stays under the cap; A* exceeds it from depth 12. But IDS repeats every shallower " +
-      "level, and its work grows about 5× every two moves, to 960,463 expansions at depth 16, about 10¹⁷ for " +
-      "our 50-move route. It also minimises moves, not cost, so its routes cost up to 5 more. On the full problem " +
-      "A* stores up to 1,753 nodes and fails under a cap of 1,500." },
-    { table: { caption: "A* and IDS with a cap of 100 stored nodes", cols: [0.55, 0.75, 0.85, 1.05, 0.7, 0.95, 0.6],
-      align: ["c", "r", "r", "c", "r", "r", "r"], head: ["Depth", "A* stored", "A* exp.", "A* cap 100", "IDS stored", "IDS exp.", "IDS cost"], rows: [
-      ["2", "16", "4", "solved", "10", "4", "+0"],
-      ["8", "46", "20", "solved", "40", "1,084", "+1"],
-      ["12", "107", "60", "**fails**", "60", "36,234", "+5"],
-      ["16", "108", "63", "**fails**", "80", "960,463", "+1"],
-    ], note: "IDS cost: extra path cost compared with A*." } },
+      "2 to 16 moves deep with a cap of 70 stored nodes (Table VII, Fig. 3). IDS stores only its path and the untried siblings, so its memory grows linearly, by about 4 nodes per move, and stays under the cap; A* exceeds it from depth 12. The advantage at these depths is modest, 63 against 85 nodes at depth 16, but it widens: on the full problem A* stores 1,563 nodes and IDS 58 up to its cut-off. The price is time. IDS repeats every shallower level, and its work grows about 5× every two moves, to 969,056 expansions at depth 16, about 10¹⁷ for " +
+      "our 50-move route. It also minimises moves, not cost, so its routes cost up to 5 more. With a cap of 1,500 nodes A* fails on the full problem." },
+    { table: { caption: "A* and IDS with a cap of 70 stored nodes", cols: [0.55, 0.75, 0.85, 1.05, 0.7, 0.95, 0.6],
+      align: ["c", "r", "r", "c", "r", "r", "r"], head: ["Depth", "A* stored", "A* exp.", "A* cap 70", "IDS stored", "IDS exp.", "IDS cost"], rows: [
+      ["2", "10", "4", "solved", "7", "4", "+0"],
+      ["8", "33", "20", "solved", "31", "1,084", "+1"],
+      ["12", "83", "60", "**fails**", "47", "36,265", "+5"],
+      ["16", "85", "63", "**fails**", "63", "969,056", "+1"],
+    ], note: "IDS cost: extra path cost compared with A*. IDS stays under the cap at every depth." } },
     { fig: { file: F + "B_ids_memory.png", caption: "Memory (left) and expansions (right, log scale) of A* and IDS " +
       "against solution depth." } },
     { p: "**The twists in action.** With a view radius of 2 the fogged agent replans 25 times and pays 297, 23% more " +
       "than with full knowledge, because it keeps meeting walls and costly terrain where it assumed road; from " +
-      "radius 5 it reaches the optimum (Table VIII). The melt penalty of 1 adds 51 to the optimal cost without " +
-      "changing the stop order; at penalty 3 the planner accepts 29 more terrain cost to deliver the ice cream " +
-      "first, so the twist really changes the plan." },
+      "radius 5 it reaches the optimum (Table VIII). **Our penalty of 1 does not change the stop order:** it adds 51 to the optimal cost, but the best plan still delivers the ice cream last. From a penalty of 2 the planner accepts 29 more terrain cost to deliver it first, so the twist can change the plan, not only the cost." },
     { table: { caption: "Fog radius and melt penalty", cols: [1.1, 0.8, 0.8, 2.6], align: ["l", "r", "r", "l"],
       head: ["Setting", "Cost", "Replans", "Notes"], rows: [
       ["fog radius 1", "369", "40", "180 of 484 cells seen"],
@@ -187,7 +193,8 @@ module.exports = {
       ["fog radius 5", "242", "14", "optimal; 413 cells seen"],
       ["melt 0", "191", "–", "order (21, 17), (15, 1), (0, 1)"],
       ["**melt 1 (ours)**", "**242**", "–", "same order; terrain cost 191"],
-      ["melt 3", "286", "–", "**(0, 1) first**; terrain cost 220"],
+      ["melt 2", "264", "–", "**(0, 1) first**; terrain cost 220"],
+      ["melt 3", "286", "–", "same order as melt 2"],
     ] } },
 
     { h2: "Twenty Seeded Scenarios" },
@@ -196,17 +203,25 @@ module.exports = {
       "and each keeps our twist rules. Table IX gives mean ± 95% confidence interval (t-distribution, n = 21 " +
       "including our city). Raw costs are not comparable between cities, so we also divide each cost by the UCS " +
       "optimum of its city. DLS and IDS had a cap of 30,000 expansions and solved none." },
-    { table: { caption: "Algorithms over 21 cities (mean ± 95% CI)", cols: [0.95, 0.9, 1.15, 1.0, 0.75],
-      align: ["l", "c", "r", "r", "r"], head: ["Algorithm", "Cost / opt.", "Expanded", "Memory (KiB)", "Time (ms)"], rows: [
-      ["BFS", "1.163 ± 0.081", "9,959 ± 4,000", "2,174 ± 1,019", "63 ± 26"],
-      ["UCS", "**1.000**", "9,636 ± 3,381", "2,607 ± 1,071", "76 ± 28"],
-      ["Greedy (PTM)", "1.225 ± 0.087", "**98 ± 49**", "28 ± 13", "**2.8**"],
-      ["A* (PTM)", "**1.000**", "3,763 ± 1,621", "1,024 ± 500", "84 ± 37"],
-    ], note: "DLS and IDS: 0/21 solved within 30,000 expansions, using 24 and 6 KiB." } },
+    { table: { caption: "Algorithms over 21 cities (mean ± 95% CI)", size: 14, cols: [0.85, 0.65, 0.95, 1.0, 0.65, 1.0],
+      align: ["l", "r", "r", "r", "r", "r"], head: ["Algorithm", "Path cost", "Cost / opt.", "Expanded", "Time (ms)", "Memory (KiB)"], rows: [
+      ["BFS", pm(CA, "BFS", "path_cost"), "1.163 ± 0.081", pm(CA, "BFS", "nodes_expanded"), pm(CA, "BFS", "runtime_ms", 0), pm(CA, "BFS", "peak_memory_kib")],
+      ["UCS", pm(CA, "UCS", "path_cost"), "**1.000**", pm(CA, "UCS", "nodes_expanded"), pm(CA, "UCS", "runtime_ms", 0), pm(CA, "UCS", "peak_memory_kib")],
+      ["Greedy", pm(CA, "Greedy", "path_cost"), "1.225 ± 0.087", pm(CA, "Greedy", "nodes_expanded"), pm(CA, "Greedy", "runtime_ms", 1), pm(CA, "Greedy", "peak_memory_kib")],
+      ["A*", pm(CA, "A*", "path_cost"), "**1.000**", pm(CA, "A*", "nodes_expanded"), pm(CA, "A*", "runtime_ms", 0), pm(CA, "A*", "peak_memory_kib")],
+    ], note: "Greedy and A* use PTM. DLS and IDS: 0/21 solved within 30,000 expansions, using 24 and 6 KiB. Path costs vary mostly because the cities differ in size." } },
     { p: "A* with PTM is optimal in every city and expands **61% fewer nodes** than UCS with about 60% less memory. " +
-      "BFS is 16% and greedy search 22% more expensive on average; greedy search is about 30× faster than A*. " +
-      "Each PTM call does a few distance lookups, so on these small cities A* takes about as long as UCS despite " +
-      "the far smaller search." },
+      "BFS is 16% and greedy search 22% more expensive on average; greedy search is about " + Math.round(Number(get(CA, "A*", "runtime_ms", 2)) / Number(get(CA, "Greedy", "runtime_ms", 2)) / 5) * 5 + "× faster than A*. Each PTM call does a few distance lookups, so on these small cities A* takes about as long as UCS despite the far smaller search." },
+    { p: "Table X compares the heuristics on all 21 cities. PTM expands 41% fewer nodes than B2t, the best admissible baseline, and is also faster and uses 39% less memory. The textbook baselines are not optimal in 5 cities (up to 3% worse)." },
+    { table: { caption: "A* with each heuristic over 21 cities (mean ± 95% CI)", size: 14, cols: [0.8, 0.75, 1.0, 1.05, 0.65, 1.0],
+      align: ["l", "c", "c", "r", "r", "r"], head: ["Heuristic", "Optimal", "Cost / opt.", "Expanded", "Time (ms)", "Memory (KiB)"], rows: [
+      ["zero", "21/21", "1.000", pm(CH, "zero", "nodes_expanded"), pm(CH, "zero", "runtime_ms"), pm(CH, "zero", "peak_memory_kib")],
+      ["B1", "**16/21**", "1.004 ± 0.004", pm(CH, "B1 ", "nodes_expanded"), pm(CH, "B1 ", "runtime_ms"), pm(CH, "B1 ", "peak_memory_kib")],
+      ["B2", "**16/21**", "1.003 ± 0.004", pm(CH, "B2 ", "nodes_expanded"), pm(CH, "B2 ", "runtime_ms"), pm(CH, "B2 ", "peak_memory_kib")],
+      ["B1t", "21/21", "1.000", pm(CH, "B1t", "nodes_expanded"), pm(CH, "B1t", "runtime_ms"), pm(CH, "B1t", "peak_memory_kib")],
+      ["B2t", "21/21", "1.000", pm(CH, "B2t", "nodes_expanded"), pm(CH, "B2t", "runtime_ms"), pm(CH, "B2t", "peak_memory_kib")],
+      ["**PTM**", "**21/21**", "**1.000**", pm(CH, "PTM", "nodes_expanded"), pm(CH, "PTM", "runtime_ms"), pm(CH, "PTM", "peak_memory_kib")],
+    ] } },
     { h2: "Ablation" },
     { table: { caption: "PTM ablation over 21 cities", cols: [1.65, 0.8, 1.05, 1.15], align: ["l", "c", "c", "r"],
       head: ["Variant", "Optimal", "Cost / opt.", "Expanded"], rows: [
@@ -216,7 +231,7 @@ module.exports = {
       ["without stop order", "**20/21**", "1.001 ± 0.001", "5,568 ± 2,194"],
       ["without melt and order", "21/21", "1.000", "6,337 ± 2,409"],
     ] } },
-    { p: "Each component has a distinct role (Table X). The **tunnel term** keeps PTM admissible: without it A* " +
+    { p: "Each component has a distinct role (Table XI). The **tunnel term** keeps PTM admissible: without it A* " +
       "expands 10% fewer nodes only because h overestimates, and it returns a non-optimal route in 8 of 21 cities, " +
       "up to 27% worse. The **melt term** saves 16% of expansions at no loss. The **stop order** is the largest " +
       "gain, 32%; without it h is still admissible but not consistent, because the farthest stop can switch when " +

@@ -6,7 +6,11 @@ successors(s) -> (action, next_state, step_cost), and returns a Result.
 Limits (all optional):
     max_expansions  stop with outcome "expansion limit" after this many expansions
     max_stored      stop with outcome "memory limit" once more than this many nodes
-                    are held at once (frontier + explored/parent table, or the DFS stack)
+                    are held at once
+
+"Stored" counts every state once, the same way for every algorithm:
+    BFS, UCS, Greedy, A*   states in the frontier or already explored
+    DLS, IDS               states on the current path plus their untried siblings
 """
 import heapq
 import itertools
@@ -74,7 +78,7 @@ def bfs(problem, max_expansions=None, max_stored=None):
                 if problem.is_goal(nxt):              # early goal test is safe for BFS
                     return _finish(res, t0, parents, nxt, g[nxt])
                 frontier.append(nxt)
-        res.max_stored = max(res.max_stored, len(frontier) + len(parents))
+        res.max_stored = max(res.max_stored, len(parents))     # frontier + explored, each state once
         if max_stored and res.max_stored > max_stored:
             res.outcome = "memory limit"
             return _finish(res, t0)
@@ -108,7 +112,7 @@ def best_first(problem, priority, name, max_expansions=None, max_stored=None):
             if nxt not in closed and new_g < best_g.get(nxt, float("inf")):
                 best_g[nxt], parents[nxt] = new_g, (state, action)
                 heapq.heappush(frontier, (priority(new_g, nxt), next(tie), nxt))
-        res.max_stored = max(res.max_stored, len(frontier) + len(best_g))
+        res.max_stored = max(res.max_stored, len(best_g))      # frontier + explored, each state once
         if max_stored and res.max_stored > max_stored:
             res.outcome = "memory limit"
             return _finish(res, t0)
@@ -141,7 +145,11 @@ def dls(problem, limit, max_expansions=None, max_stored=None, _res=None):
         res.outcome, res.states, res.cost = "solved", [start], 0.0
         return res
     # stack of (state, g, iterator over successors); path_actions parallels it
-    stack = [(start, 0.0, iter(list(problem.successors(start))))]
+    children_list = list(problem.successors(start))
+    stack = [(start, 0.0, iter(children_list))]
+    held = [1 + len(children_list)]                    # states held by each stack level
+    stored = held[0]
+    res.max_stored = max(res.max_stored, stored)
     on_path, path_actions = {start}, []
     res.expanded += 1
     cutoff = False
@@ -150,6 +158,7 @@ def dls(problem, limit, max_expansions=None, max_stored=None, _res=None):
         nxt_item = next(children, None)
         if nxt_item is None:                           # all children done: backtrack
             stack.pop()
+            stored -= held.pop()
             on_path.discard(state)
             if path_actions:
                 path_actions.pop()
@@ -177,8 +186,10 @@ def dls(problem, limit, max_expansions=None, max_stored=None, _res=None):
         on_path.add(nxt)
         path_actions.append(action)
         res.expanded += 1
-        # each level of the stack holds one state plus at most 5 pending successors
-        res.max_stored = max(res.max_stored, len(stack) * 5)
+        # each new level holds its successors (the state itself is already in its parent's list)
+        held.append(len(children_list))
+        stored += held[-1]
+        res.max_stored = max(res.max_stored, stored)
         if max_stored and res.max_stored > max_stored:
             res.outcome = "memory limit"
             res.runtime += time.perf_counter() - t0

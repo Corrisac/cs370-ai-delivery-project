@@ -3,10 +3,11 @@ run_all.py stamps and saves."""
 import time
 import tracemalloc
 from collections import deque
+from dataclasses import replace
+from statistics import median
 
 import pandas as pd
 
-from delivery.instance import load_city
 from delivery.problem import DeliveryProblem
 from delivery.search import bfs, ucs, dls, ids, greedy, astar
 from delivery.heuristics import heuristic_set, ablation_set, make_ptm, make_sum_mean
@@ -16,9 +17,14 @@ IDS_BUDGET = 300_000        # expansions; IDS/DLS cannot finish the full problem
                             # (see B_ids_memory: x5 work per 2 extra moves, route is ~50 moves)
 
 
+TIMING_RUNS = 3             # reported runtime = median of this many runs
+
+
 def measure(fn):
-    """Run fn twice: once plain for the runtime, once under tracemalloc for peak memory."""
-    res = fn()
+    """Median runtime of TIMING_RUNS plain runs, then one run under tracemalloc for peak memory."""
+    runs = [fn() for _ in range(TIMING_RUNS)]
+    res = runs[0]
+    res.runtime = median(r.runtime for r in runs)
     tracemalloc.start()
     fn()
     _, peak = tracemalloc.get_traced_memory()
@@ -92,13 +98,13 @@ def ablation(city, h_star=None):
     h_star = h_star or true_cost_to_go(problem)
     rows = []
     for name, h in ablation_set(problem).items():
-        res = astar(problem, h)
+        res, peak = measure(lambda: astar(problem, h))
         check = check_heuristic(problem, h, h_star)
         rows.append({"variant": name, "admissible": check["admissible"],
                      "consistent": check["consistent"],
                      "mean_h_over_h_star": check["mean_h_over_h_star"],
                      "path_cost": res.cost, "nodes_expanded": res.expanded,
-                     "runtime_ms": res.runtime * 1e3})
+                     "runtime_ms": res.runtime * 1e3, "peak_memory_kib": peak})
     return pd.DataFrame(rows)
 
 
@@ -128,7 +134,10 @@ def _cells_by_depth(city):
     return depth
 
 
-def ids_memory_study(city, depths=range(2, 17, 2), memory_limit=100, budget=3_000_000):
+MEMORY_CAP = 70             # stored nodes allowed in the IDS vs A* study
+
+
+def ids_memory_study(city, depths=range(2, 17, 2), memory_limit=MEMORY_CAP, budget=3_000_000):
     """Part B.5: single-delivery sub-problems of growing depth. IDS keeps only the
     current path (memory grows with depth), A* keeps every node it reached. With a
     cap on stored nodes, A* fails once its frontier outgrows the cap, while IDS keeps
@@ -136,8 +145,11 @@ def ids_memory_study(city, depths=range(2, 17, 2), memory_limit=100, budget=3_00
     depth_of = _cells_by_depth(city)
     rows = []
     for d in depths:
-        target = min(cell for cell, dd in depth_of.items() if dd == d)
-        sub = load_city({"delivery_stops": [list(target)], "ice_cream_stop": list(target)})
+        cells = [cell for cell, dd in depth_of.items() if dd == d]
+        if not cells:                                  # no cell is that far from this depot
+            break
+        target = min(cells)
+        sub = replace(city, stops=[target], ice_cream_stop=target)
         problem = DeliveryProblem(sub)
         h = make_ptm(problem)
         a_free = astar(problem, h)
@@ -167,12 +179,12 @@ def memory_cap_full_problem(city, caps=(100, 250, 500, 1000, 1500, 2500)):
     return pd.DataFrame(rows)
 
 
-def fog_study(radii=(1, 2, 3, 4, 5, 8)):
+def fog_study(city, radii=(1, 2, 3, 4, 5, 8)):
+    """The fogged agent on this city at several view radii, always including the city's own."""
     from delivery.fog import run_fog_agent
     rows, trails = [], {}
-    for r in radii:
-        city = load_city({"fog_radius": r})
-        out = run_fog_agent(city)
+    for r in sorted({*radii, city.fog_radius}):
+        out = run_fog_agent(replace(city, fog_radius=r))
         trails[r] = out["trail"]
         rows.append({"fog_radius": r, "outcome": out["outcome"], "path_cost": out["cost"],
                      "moves": len(out["trail"]) - 1, "replans": out["replans"],
@@ -183,8 +195,8 @@ def fog_study(radii=(1, 2, 3, 4, 5, 8)):
 def melt_effect(city):
     """Does the ice cream change the best stop order? Compare with melt_penalty = 0."""
     rows = []
-    for penalty in (0, city.melt_penalty, 3):
-        c = load_city({"melt_penalty": penalty})
+    for penalty in sorted({0, 1, 2, 3, city.melt_penalty}):
+        c = replace(city, melt_penalty=penalty)
         problem = DeliveryProblem(c)
         res = astar(problem, make_ptm(problem))
         terrain_only = sum(problem.cost_map[s[0], s[1]] if a != "JUMP" else c.tunnel_cost

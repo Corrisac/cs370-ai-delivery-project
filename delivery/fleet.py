@@ -10,9 +10,15 @@ always give the same day. Each parcel has a destination cell, a class
 `time_window_width_slots` consecutive slots.
 
 In each slot a vehicle can make one trip: load at the depot, deliver that
-slot's parcels, come back. A trip must fit in SLOT_BUDGET cost units, and a
-battery charge lasts BATTERY cost units of driving. Every vehicle charges once
-a day at the depot, which splits its day into two shifts.
+slot's parcels, come back. A trip must fit in the trip budget, and a battery
+charge lasts 2.5 budgets of driving. The budget is SLOT_BUDGET cost units, or the
+round trip to the farthest cell if that is longer (dearer terrain at the viva), so
+every parcel can be delivered in any slot. Every vehicle charges once a day at the
+depot, which splits its day into two shifts.
+
+Rescheduling after a disruption solves the same CSP over the parcels that are left
+and the slots that are left. Each van then starts with the energy it has now, and
+charging becomes optional: C_v is one of the remaining slots, or None (no charge).
 
 Variables
 ---------
@@ -50,6 +56,7 @@ from delivery.api import Planner
 
 SLOT_BUDGET = 200           # cost units per trip; the farthest reachable cell is a 188 round trip
 BATTERY = 500               # cost units of driving per charge (calibrated in docs/project_task2_fleet.md)
+                            # both grow together if a changed city has a farther cell: see trip_limits
 TUNNEL_CLOSED_EVERY = 3     # tunnels shut in slots 0, 3, 6, 9
 CLASS_SHARE = 0.15          # share of each special class among the parcels
 
@@ -101,12 +108,24 @@ def reachable_cells(city, planner):
     return [p for p in cells if p != city.start and np.isfinite(back[p]) and np.isfinite(planner.cost(city.start, p))]
 
 
-def make_day(city, n_parcels=None, seed=0, budget=SLOT_BUDGET, battery=BATTERY, planners=None, label=""):
+def trip_limits(city, planners):
+    """(trip budget, battery) for this city: 200 and 500, scaled up together, in steps of 10
+    budget units, if the farthest round trip (tunnels open or shut) needs more than 200."""
+    far = max(p.cost(city.start, c) + p.cost(c, city.start) for p in planners
+              for c in reachable_cells(city, planners[0]))
+    budget = max(SLOT_BUDGET, 10 * int(np.ceil(far / 10)))
+    return budget, budget * BATTERY / SLOT_BUDGET
+
+
+def make_day(city, n_parcels=None, seed=0, budget=None, battery=None, planners=None, label=""):
     ext = city.project
     n_parcels = n_parcels or ext["parcels_per_day"]
     rng = np.random.default_rng([int(city.instance_id, 16), seed, n_parcels])
     p_open, p_closed = planners or make_planners(city)
     free = reachable_cells(city, p_open)
+    if budget is None or battery is None:
+        limits = trip_limits(city, (p_open, p_closed))
+        budget, battery = budget or limits[0], battery or limits[1]
     horizon, width = ext["horizon_slots"], ext["time_window_width_slots"]
     classes = ext["special_parcel_classes"]
     parcels = []
@@ -128,30 +147,29 @@ def make_day(city, n_parcels=None, seed=0, budget=SLOT_BUDGET, battery=BATTERY, 
 class FleetCSP:
     """Variables, domains and constraint checks, shared by both solvers."""
 
-    def __init__(self, day, fixed=None, fixed_charge=None, min_slot=0, blocked=frozenset()):
-        """fixed / fixed_charge: values already decided (trips already driven,
-        charges already taken) when rescheduling mid-day; min_slot: the first slot
-        still open; blocked: (vehicle, slot) pairs that cannot be used (a broken
-        vehicle). Parcel ids must equal their index in day.parcels."""
+    def __init__(self, day, min_slot=0, blocked=frozenset(), start_energy=None):
+        """min_slot: the first slot still open; blocked: (vehicle, slot) pairs that cannot
+        be used (a broken vehicle, a closed depot). start_energy: battery left per vehicle
+        when rescheduling mid-day; it also makes the charge optional (value None).
+        Parcel ids must equal their index in day.parcels."""
         self.day = day
         self.P = len(day.parcels)
         self.V = day.fleet
         self.slots = list(range(day.horizon))
         self._tour = {}
         self.tour_evals = 0
-        fixed, fixed_charge = fixed or {}, fixed_charge or {}
+        self.energy = dict(start_energy) if start_energy else {v: day.battery for v in range(self.V)}
+        self.optional_charge = start_energy is not None
         # parcel domains after the unary constraints (a) window and (b) capability,
         # and dropping slots where the parcel could not be delivered even on its own
         self.parcel_dom = []
         for p in day.parcels:
-            if p.pid in fixed:
-                self.parcel_dom.append([fixed[p.pid]])
-                continue
             dom = [(v, t) for v in range(self.V) for t in range(max(p.window[0], min_slot), p.window[1] + 1)
                    if (v, t) not in blocked
                    and (p.cls == "standard" or p.cls in day.capabilities[v]) and self.trip_ok(t, (p.pid,))]
             self.parcel_dom.append(dom)
-        self.charge_dom = [[fixed_charge[v]] if v in fixed_charge else [t for t in self.slots if t >= min_slot]
+        none = [None] if self.optional_charge else []
+        self.charge_dom = [none + [t for t in self.slots if t >= min_slot and (v, t) not in blocked]
                            for v in range(self.V)]
 
     # ---- one trip: (c) capacity, (d) slot budget, (f) tunnels
@@ -195,21 +213,16 @@ class FleetCSP:
         return self.tour_cost(slot, pids) <= self.day.budget
 
     # ---- the battery part of (d), with the charging slot of (e)
-    def split_ok(self, costs, c, ignore_trip_at_c=False):
-        """Can the vehicle charge in slot c, given its trip costs {slot: cost}?
-        ignore_trip_at_c: check only the battery shifts (min-conflicts counts a
-        trip in the charging slot as its own, separate conflict)."""
-        if costs.get(c, 0.0) > 0 and not ignore_trip_at_c:
-            return False
-        before = sum(x for t, x in costs.items() if t < c)
-        after = sum(x for t, x in costs.items() if t > c)
-        return before <= self.day.battery and after <= self.day.battery
+    def split_ok(self, v, costs, c):
+        """Can vehicle v charge in slot c (None: not at all), given its trip costs {slot: cost}?"""
+        return costs.get(c, 0.0) == 0 and self.battery_excess(v, costs, c) == 0
 
-    def battery_excess(self, costs, c):
-        """How far the two shifts around charging slot c exceed the battery (0 = fine)."""
-        before = sum(x for t, x in costs.items() if t < c)
-        after = sum(x for t, x in costs.items() if t > c)
-        return max(0.0, before - self.day.battery) + max(0.0, after - self.day.battery)
+    def battery_excess(self, v, costs, c):
+        """How far the trips before and after charging slot c exceed the energy available
+        (0 = fine): what the vehicle starts with, then one full battery. c None: no charge."""
+        before = sum(x for t, x in costs.items() if c is None or t < c)
+        after = sum(x for t, x in costs.items() if c is not None and t > c)
+        return max(0.0, before - self.energy[v]) + max(0.0, after - self.day.battery)
 
     def vehicle_costs(self, trips, v, change=None):
         """{slot: tour cost} of vehicle v; `change` = (slot, pids) replaces one trip."""
@@ -242,10 +255,10 @@ class FleetCSP:
                 out.append(f"(e) vehicle {v} drives in its charging slot {t}")
         for v in range(self.V):
             costs, c = self.vehicle_costs(trips, v), charge.get(v)
-            if c is None:
-                out.append(f"(e) vehicle {v} never charges")
-            elif costs.get(c, 0) == 0 and not self.split_ok(costs, c):     # driving in c is reported above
-                out.append(f"(d) vehicle {v} battery: a shift around slot {c} exceeds {self.day.battery}")
+            if c not in self.charge_dom[v]:
+                out.append(f"(e) vehicle {v}: charging slot {c} is not available")
+            elif self.battery_excess(v, costs, c) > 0:
+                out.append(f"(d) vehicle {v} battery: the trips around charging slot {c} need more than it holds")
         for t in self.slots:
             n = sum(1 for v in range(self.V) if charge[v] == t)
             if n > self.day.bays:
@@ -310,11 +323,11 @@ def backtracking(csp, mrv=True, forward_check=True, value_order=True, max_assign
                 return False
             options = [charge[v]] if v in charge else domains[("c", v)]
             costs = csp.vehicle_costs(trips, v, change=(t, members))
-            return any(csp.split_ok(costs, c) for c in options)
+            return any(csp.split_ok(v, costs, c) for c in options)
         c = val
-        if charging.get(c, 0) >= day.bays:
+        if c is not None and charging.get(c, 0) >= day.bays:
             return False
-        return csp.split_ok(csp.vehicle_costs(trips, i), c)
+        return csp.split_ok(i, csp.vehicle_costs(trips, i), c)
 
     def do(var, val):
         kind, i = var
@@ -440,12 +453,16 @@ def min_conflicts(csp, max_steps=20_000, seed=0, greedy_start=True, noise=0.05):
     rng = random.Random(seed)
     res = SolveResult("Min-conflicts")
     day = csp.day
-    trips, charging, assign = {}, {}, {}
+    trips, charging, assign, charge = {}, {}, {}, {}
+    if not all(csp.parcel_dom) or not all(csp.charge_dom):
+        res.outcome = "no solution"                 # some variable has no legal value at all
+        return res
     slots = list(csp.slots)
     rng.shuffle(slots)
-    charge = {v: slots[v % len(slots)] for v in range(csp.V)}
-    for c in charge.values():
-        charging[c] = charging.get(c, 0) + 1
+    for v in range(csp.V):                          # spread the charges over the slots each van may use
+        mine = [c for c in slots if c in csp.charge_dom[v]] or csp.charge_dom[v]
+        charge[v] = next((c for c in mine if c not in charging), mine[0])
+        charging[charge[v]] = charging.get(charge[v], 0) + 1
 
     E = day.battery
 
@@ -455,8 +472,8 @@ def min_conflicts(csp, max_steps=20_000, seed=0, greedy_start=True, noise=0.05):
         v, t = val
         members = trips.get(val, []) + [i]
         n = (charge[v] == t) + (not csp.trip_ok(t, members))
-        with_i = csp.battery_excess(csp.vehicle_costs(trips, v, change=(t, members)), charge[v])
-        without = csp.battery_excess(csp.vehicle_costs(trips, v), charge[v])
+        with_i = csp.battery_excess(v, csp.vehicle_costs(trips, v, change=(t, members)), charge[v])
+        without = csp.battery_excess(v, csp.vehicle_costs(trips, v), charge[v])
         return n + (with_i - without) / E
 
     def parcel_bad(i):
@@ -464,12 +481,13 @@ def min_conflicts(csp, max_steps=20_000, seed=0, greedy_start=True, noise=0.05):
         v, t = assign[i]
         if charge[v] == t or not csp.trip_ok(t, trips[(v, t)]):
             return True
-        return csp.battery_excess(csp.vehicle_costs(trips, v), charge[v]) > 0
+        return csp.battery_excess(v, csp.vehicle_costs(trips, v), charge[v]) > 0
 
     def charge_conf(v, c, own):
         n = 1 if trips.get((v, c)) else 0
-        n += max(0, charging.get(c, 0) - own + 1 - day.bays)
-        return n + csp.battery_excess(csp.vehicle_costs(trips, v), c) / E
+        if c is not None:
+            n += max(0, charging.get(c, 0) - own + 1 - day.bays)
+        return n + csp.battery_excess(v, csp.vehicle_costs(trips, v), c) / E
 
     order = list(range(csp.P))
     rng.shuffle(order)
@@ -490,7 +508,7 @@ def min_conflicts(csp, max_steps=20_000, seed=0, greedy_start=True, noise=0.05):
             for i in by_vehicle.get(v, ()):
                 (conf.add if parcel_bad(i) else conf.discard)(("p", i))
         for v in range(csp.V):
-            if v in vehicles or charge[v] in cslots:
+            if v in vehicles or (charge[v] is not None and charge[v] in cslots):
                 (conf.add if charge_conf(v, charge[v], 1) else conf.discard)(("c", v))
 
     for _ in range(max_steps):

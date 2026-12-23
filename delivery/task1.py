@@ -116,22 +116,22 @@ def tune_weights(game, base=DEFAULT_WEIGHTS, factors=TUNE_FACTORS, passes=2):
 
 # ------------------------------------------------------------ evaluation games
 
-def policies(tuned):
+def policies(tuned, d):
+    """d: the search depth of our instance."""
     return [
         ("OEL route, ignores rival", dict(policy="oel")),
-        ("Alpha-Beta d=1, tuned", dict(depth=1, w=tuned)),
-        ("Alpha-Beta d=3, tuned", dict(depth=3, w=tuned)),
-        ("Alpha-Beta d=5, first weights", dict(w=DEFAULT_WEIGHTS)),
-        ("Alpha-Beta d=5, tuned", dict(w=tuned)),
-        ("Minimax d=5, tuned", dict(policy="minimax", w=tuned, order=False)),
-        ("Alpha-Beta d=5 (no ordering), tuned", dict(w=tuned, order=False)),
-        ("Alpha-Beta d=5, tuned, vs searching rival", dict(w=tuned, rival="alphabeta")),
+        *[(f"Alpha-Beta d={k}, tuned", dict(depth=k, w=tuned)) for k in (1, 3) if k < d],
+        (f"Alpha-Beta d={d}, first weights", dict(w=DEFAULT_WEIGHTS)),
+        (f"Alpha-Beta d={d}, tuned", dict(w=tuned)),
+        (f"Minimax d={d}, tuned", dict(policy="minimax", w=tuned, order=False)),
+        (f"Alpha-Beta d={d} (no ordering), tuned", dict(w=tuned, order=False)),
+        (f"Alpha-Beta d={d}, tuned, vs searching rival", dict(w=tuned, rival="alphabeta")),
     ]
 
 
 def run_games(game, tuned, seeds=EVAL_SEEDS):
     rows = []
-    for name, kw in policies(tuned):
+    for name, kw in policies(tuned, game.city.adversary_search_depth):
         for s in seeds:
             t0 = time.perf_counter()
             log = play_game(game, s, **kw)
@@ -177,7 +177,7 @@ def rival_speed_study(city, rests=(0, 3, 2), seeds=range(30)):
     for rest in rests:
         game = RivalGame(city, rival_rest=rest)
         for name, kw in (("OEL route, ignores rival", dict(policy="oel")),
-                         ("Alpha-Beta d=5", dict())):
+                         (f"Alpha-Beta d={city.adversary_search_depth}", dict())):
             res = [play_game(game, s, **kw).result for s in seeds]
             n = len(res)
             rows.append(dict(rival_speed=speed.get(rest, f"rest {rest}"), van=name, games=n,

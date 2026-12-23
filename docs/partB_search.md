@@ -23,14 +23,14 @@ internal model. It replans whenever it sees that its plan crosses a cell that is
 
 ## B.1 Six algorithms on our city (`B_algorithms.md`, `B_routes.png`)
 
-| Algorithm | Cost | Moves | Nodes expanded | Max nodes stored | Notes |
-|---|---|---|---|---|---|
-| BFS | 273 | 48 | 1,852 | 1,997 | Fewest moves, but ignores terrain cost: 13% more expensive |
-| UCS | **242** | 51 | 2,248 | 2,340 | Optimal |
-| DLS (limit 48) | - | - | 300,000 (cap) | 240 | Does not finish |
-| IDS | - | - | 300,000 (cap) | 75 | Does not finish |
-| Greedy (PTM) | 268 | 56 | **65** | 159 | Very fast, 11% worse |
-| A* (PTM) | **242** | 51 | 1,386 | 1,753 | Optimal, 38% fewer expansions than UCS |
+| Algorithm | Cost | Moves | Nodes expanded | Max nodes stored | Runtime (ms) | Peak memory (KiB) | Notes |
+|---|---|---|---|---|---|---|---|
+| BFS | 273 | 48 | 1,852 | 1,923 | 5.1 | 212 | Fewest moves, but ignores terrain cost: 13% more expensive |
+| UCS | 242 | 51 | 2,248 | 2,292 | 8.6 | 365 | Optimal |
+| DLS (limit 48) | - | - | 300,000 (cap) | 174 | 1,143.2 | 21 | Does not finish |
+| IDS | - | - | 300,000 (cap) | 58 | 1,171.7 | 6 | Does not finish |
+| Greedy (PTM) | 268 | 56 | 65 | 112 | 0.8 | 15 | Very fast, 11% worse |
+| A* (PTM) | 242 | 51 | 1,386 | 1,563 | 13.4 | 344 | Optimal, 38% fewer expansions than UCS |
 
 The optimal route delivers (21, 17), then uses tunnel T2 from (20, 13) to (15, 6), delivers (15, 1), and
 finishes with the ice cream at (0, 1).
@@ -70,14 +70,14 @@ also a relaxed step, with c'(n, n') <= c(n, n'). So h(n) <= c(n, n') + h(n').
 by running Dijkstra backwards from the goal states, then tested h(s) <= h*(s) on every state and
 h(s) <= c(s, s') + h(s') on every edge.
 
-| Heuristic | Admissible | Consistent | Mean h/h* | A* cost | Nodes expanded |
-|---|---|---|---|---|---|
-| zero (= UCS) | yes | yes | 0.00 | 242 | 2,248 |
-| B1: Manhattan x c_min to nearest stop (textbook) | **no** (62 states, up to +19) | no | 0.34 | 242 | 1,742 |
-| B2: Manhattan x c_min to farthest stop (textbook) | **no** (62 states, up to +19) | no | 0.43 | 242 | 1,595 |
-| B1t: tunnel-aware nearest | yes | yes | 0.28 | 242 | 1,872 |
-| B2t: tunnel-aware farthest | yes | yes | 0.35 | 242 | 1,823 |
-| **PTM (ours)** | **yes** | **yes** | **0.50** | 242 | **1,386** |
+| Heuristic | Admissible | Consistent | Mean h/h* | A* cost | Nodes expanded | Runtime (ms) | Peak memory (KiB) |
+|---|---|---|---|---|---|---|---|
+| zero (= UCS) | yes | yes | 0.00 | 242 | 2,248 | 9.7 | 366 |
+| B1: Manhattan x c_min to nearest stop (textbook) | **no** (62 states, up to +19) | no | 0.34 | 242 | 1,742 | 10.0 | 344 |
+| B2: Manhattan x c_min to farthest stop (textbook) | **no** (62 states, up to +19) | no | 0.43 | 242 | 1,595 | 10.2 | 344 |
+| B1t: tunnel-aware nearest | yes | yes | 0.27 | 242 | 1,872 | 14.7 | 344 |
+| B2t: tunnel-aware farthest | yes | yes | 0.34 | 242 | 1,823 | 15.0 | 345 |
+| **PTM (ours)** | yes | yes | 0.50 | 242 | 1,386 | 12.6 | 344 |
 
 Key finding: **the textbook baselines are not admissible in our city**, because a teleport can be cheaper
 than any walk. Near a tunnel end, Manhattan distance overestimates the real cost by up to 19. They still
@@ -85,7 +85,8 @@ happened to return the optimal route here, but A* without an admissibility guara
 tunnel-aware (B1t, B2t), they become admissible but weak. PTM is admissible, consistent, and the most
 informed: 24% fewer expansions than the best admissible baseline and 38% fewer than UCS. Each PTM call is
 a little more expensive (a few portal distances plus a cached tour lookup), so the wall-clock gain is
-smaller than the node gain on a city this small.
+smaller than the node gain on a city this small. Peak memory is the same for most heuristics here because Python's
+hash tables grow in doublings. Runtimes are medians of 3 runs.
 
 ### Ablation (Part C.4, `B_ablation.md`)
 
@@ -121,23 +122,25 @@ west side a second time to reach the ice cream, which melts the whole way.
 ## B.5 IDS vs A* under a memory limit (`B_ids_memory.md`, `B_ids_memory.png`)
 
 IDS on the full problem never finishes, so we used single-delivery sub-problems: from the depot to a cell
-2, 4, ..., 16 moves away. Memory cap: 100 stored nodes.
+2, 4, ..., 16 moves away. Memory cap: 70 stored nodes. "Stored" counts every state held at once, once: frontier and
+explored states for A*; the current path and its untried siblings for IDS.
 
-| Depth | A* stored | A* expanded | A* with cap 100 | IDS stored | IDS expanded | IDS cost vs A* |
+| Depth | A* stored | A* expanded | A* with cap 70 | IDS stored | IDS expanded | IDS cost vs A* |
 |---|---|---|---|---|---|---|
-| 2 | 16 | 4 | solved | 10 | 4 | same |
-| 8 | 46 | 20 | solved | 40 | 1,084 | +1 |
-| 12 | 107 | 60 | **memory limit** | 60 | 36,234 | +5 |
-| 16 | 108 | 63 | **memory limit** | 80 | 960,463 | +1 |
+| 2 | 10 | 4 | solved | 7 | 4 | same |
+| 8 | 33 | 20 | solved | 31 | 1,084 | +1 |
+| 12 | 83 | 60 | **memory limit** | 47 | 36,265 | +5 |
+| 16 | 85 | 63 | **memory limit** | 63 | 969,056 | +1 |
 
-- **Memory:** IDS stores only the current path (at most 5 nodes per level), so it grows linearly with depth
-  and fits under the cap where A* does not.
+- **Memory:** IDS stores only the current path and its untried siblings, so it grows linearly, by about 4 nodes per
+  move, and fits under the cap where A* does not. At these depths the gap is modest (63 against 85 at depth 16). It
+  widens with the problem: 1,563 against 58 on the full problem, up to the point where IDS is cut off.
 - **Time:** IDS repeats every shallower level on each iteration, and the work grows about 5x every two
-  extra moves (4 -> 960,463 expansions). Extrapolating to our ~50-move route gives around 10^17
+  extra moves (4 -> 969,056 expansions). Extrapolating to our ~50-move route gives around 10^17
   expansions, which is why it hits the budget on the full problem.
 - **Cost:** IDS finds the fewest *moves*, not the cheapest route, so it is not optimal with terrain costs.
-- On the full problem, A* stores up to 1,753 nodes (`B_astar_memory_cap_full.md`): with a cap of 1,500 it
-  runs out of memory. IDS would fit in under 250 nodes, but would take far too long.
+- On the full problem, A* stores up to 1,563 nodes (`B_astar_memory_cap_full.md`): with a cap of 1,500 it
+  runs out of memory. IDS would fit in about 200 nodes, but would take far too long.
 
 ## The twists in action
 
@@ -159,8 +162,9 @@ and expensive terrain on routes it assumed were road. From radius 5 it reaches t
 |---|---|---|---|
 | 0 | 191 | 191 | (21, 17) -> (15, 1) -> (0, 1) |
 | 1 (ours) | 242 | 191 | (21, 17) -> (15, 1) -> (0, 1) |
+| 2 | 264 | 220 | **(0, 1)** -> (15, 1) -> (21, 17) |
 | 3 | 286 | 220 | **(0, 1)** -> (15, 1) -> (21, 17) |
 
 At penalty 1 the melt adds 51 to the cost (one per move until the last stop), but the best order stays the
-same. At penalty 3 the planner accepts 29 more terrain cost to deliver the ice cream first, which shows the
-twist genuinely changes the cost function and the plan.
+same. From penalty 2 the planner accepts 29 more terrain cost to deliver the ice cream first. So our twist always
+changes the cost, and can change the plan, but at our own penalty of 1 it does not change the order.

@@ -1,6 +1,6 @@
-variant,admissible,consistent,mean_h_over_h_star,path_cost,nodes_expanded,runtime_ms
-PTM full,True,True,0.5022872835878152,242.0,1386,12.569500016979873
-PTM without tunnels,False,False,0.6336736646279427,242.0,948,6.494000001111999
-PTM without melt,True,True,0.42015375957419043,242.0,1607,14.552200009347871
-PTM without stop order,True,False,0.42196107235656044,242.0,1670,14.365400013048202
-PTM without melt and order,True,True,0.3447100886437119,242.0,1823,15.201500005787238
+variant,admissible,consistent,mean_h_over_h_star,path_cost,nodes_expanded,runtime_ms,peak_memory_kib
+PTM full,True,True,0.5022872835878152,242.0,1386,12.772000000040862,343.859375
+PTM without tunnels,False,False,0.6336736646279427,242.0,948,6.602400000701891,141.68359375
+PTM without melt,True,True,0.42015375957419043,242.0,1607,17.488099999354745,344.74609375
+PTM without stop order,True,False,0.42196107235656044,242.0,1670,15.154400000028545,346.1171875
+PTM without melt and order,True,True,0.3447100886437119,242.0,1823,17.144500000540575,344.5703125

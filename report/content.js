@@ -16,8 +16,7 @@ module.exports = {
     "counting 10,000 simulator runs and queried exactly and by our own rejection sampling, turns delay " +
     "probabilities into risk-aware travel costs. (4) A daily control-tower simulation with three disruptions is " +
     "driven by an LLM dispatcher that calls four tools through an argument check. Lookahead cut the van’s " +
-    "losses from 60% to 20% of 60 games. CSP scheduling raised the on-time rate from 0.586 to 0.681 over 10 paired " +
-    "days (p = 0.003); risk-aware costs added no significant gain, because every trip starts in the riskiest zone. " +
+    "losses from 60% to 20% of 60 games, mostly by turning them into draws. CSP scheduling raised the on-time rate from 0.589 to 0.672 over 40 paired days (p < 0.001); risk-aware costs added no significant gain, most likely because every trip starts in the riskiest zone. " +
     "The LLM chose the right tool in all tests, but with its first prompt it silently assumed missing conditions " +
     "and understated a delay risk by 42%.",
   keywords: "adversarial search, alpha-beta pruning, constraint satisfaction, min-conflicts, Bayesian networks, " +
@@ -131,17 +130,14 @@ module.exports = {
     { h2: "Task 4: Control Tower and Dispatcher" },
     { p: "One simulated day has 53 parcels, 10 slots and 5 vans. The day is scheduled; in each slot every loaded van " +
       "drives one trip cell by cell, in lockstep with the other vans and the rivals; a cell’s travel time is its " +
-      "terrain cost times a hidden world multiplier, and a trip longer than the 240-unit slot spills into the next " +
-      "one. Slips (0.27) make the van replan from where it landed. Rivals move at half speed, hold a caught van for " +
-      "30 units and then rest 20 steps at a far den. A van starts a trip only if its battery covers it. Each " +
-      "disruption triggers a reschedule of every undelivered parcel. On time means no later than the window first " +
+      "terrain cost times a hidden world multiplier, and a trip longer than the 240-unit slot spills into the next one. Slips (0.27) make the van replan from where it landed. Rivals move at half speed, hold a caught van for 30 units and then rest 20 steps at a far den; the swarm of slot 2 stays two slots. A van starts a trip only if its battery covers the planned tour; otherwise its parcels move to its next slots with free capacity. If slips empty the battery on the road, the van waits 60 units for a swap. Each disruption triggers a reschedule of every undelivered parcel, with the energy each van has left. On time means no later than the window first " +
       "promised to the customer. C0 schedules greedily with the OEL planner only, C1 adds the CSP and C2 adds " +
       "risk-aware costs. Each day draws its world from the day number, so on the same day all three configurations " +
-      "face the same weather, events, cell delays, slips and rival dens." },
+      "face the same weather, events, cell delays and rival dens, and the *n*-th move of a van in a slot meets the same slip draw. The brief asks for at least 10 days; single days differ a lot, so we ran 40." },
     { table: { caption: "Dispatcher tools", cols: [1.6, 2.0, 1.6], align: ["l", "l", "l"], head: ["Tool", "Does", "Calls"], rows: [
       ["plan_route(stops, first_stop, risk_aware, weather, rush_hour, event_zone)", "route from the depot through stops", "OEL A* + PTM, Task 3 costs"],
       ["simulate(day, config)", "one simulated day", "control tower"],
-      ["reschedule(event, slot, vehicle, parcels)", "re-solve day 0 after a disruption", "Task 2 CSP"],
+      ["reschedule(event, slot, vehicle, parcels)", "re-solve the current day’s plan after a disruption", "Task 2 CSP"],
       ["query_risk(zone, weather, rush_hour, public_event, vehicle_worn)", "P(delay) and cost multiplier", "Task 3 exact inference"],
     ] } },
 
@@ -190,26 +186,23 @@ module.exports = {
       "evidence into the cost map that the unchanged planner uses." },
     { h2: "Control Tower, Dispatcher and Dashboard" },
     { p: "`ControlTower.run_day` implements the loop of Section II-E. Reschedules solve a sub-problem of the remaining " +
-      "parcels from the current slot; all 80 CSP schedules of the 10-day runs (start of day and 3 disruptions, 10 " +
-      "days, C1 and C2) were solved by backtracking with MRV and forward checking. The dispatcher sends the four " +
+      "parcels from the current slot; of the 320 CSP schedules in the 40-day runs (start of day and 3 disruptions, C1 and C2), backtracking with MRV and forward checking solved 314 and min-conflicts 2. For 4 reschedules no solver found a valid plan; the tower then uses min-conflicts’ best attempt, and vans that lack energy wait as described above. The dispatcher sends the four " +
       "tool schemas to Groq’s `openai/gpt-oss-120b` [11] at temperature 0. Before any tool runs, " +
       "`Toolbox.validate` checks that the tool exists, that there are no unknown or missing parameters, the types " +
       "and enum values, and the meaning: stops 1–3, vans 0–4, slots 0–9, days 0–99, first_stop " +
       "among the stops and 1–20 rush parcels. A failed check is not executed; the errors go back to the model, " +
-      "which may retry (at most 3 rounds), and every call is logged. A keyword-rule dispatcher is the offline " +
+      "which may retry (at most 4 rounds, then it must answer in words), and every call is logged. A keyword-rule dispatcher is the offline " +
       "fallback. Several API keys are read from a git-ignored file and calls alternate between them to stay inside " +
       "the free tier’s limits. A Streamlit dashboard replays any day on an animated map (vans, rivals, slips, " +
       "drops, catches), shows the schedule grid, the risk per zone, a Task 1 game, the dispatcher with its checked " +
       "arguments, and the evidence tables; every screen carries the stamp (Fig. 3)." },
-    { fig: { file: "report/figures/dashboard.png", caption: "Dashboard, live map of day 0 under C2 in slot 3: " +
-      "van 3\u2019s trail with slips (triangles) and drops, a rival catch, the slot\u2019s conditions (tunnels shut " +
-      "for maintenance, event in the centre) and the event feed." } },
+    { fig: { file: "report/figures/dashboard.png", caption: "Dashboard, live map of day 0 under C2 during slot 3: " +
+      "van 3’s trail with its slips (triangles), drops (dots) and rival catches (red diamonds); van 1 is back at the " +
+      "depot. The red area is the rival swarm, and the faded tunnels are shut for maintenance." } },
     { h2: "Reproducibility and Checks" },
-    { p: "`python run_all.py project` rebuilds every result in about 8 minutes (Task 1 about 2 min, Task 2 about " +
-      "5 min, Task 3 7 s, Task 4 20 s); `run_all.py task1` \u2026 `task4` run one task. All randomness is seeded " +
-      "from the instance id and the day or game number, so reruns give identical tables. At the viva, a changed " +
-      "parameter (for example a terrain cost or a stop) goes into one `OVERRIDES` dictionary and flows into every " +
-      "task. Three checks guard the results: an independent checker re-tests every returned schedule against all " +
+    { p: "`python run_all.py project` rebuilds every result in about 9 minutes (Task 1 about 2 min, Task 2 about " +
+      "5 min, Task 3 10 s, Task 4 2 min); `run_all.py task1` \u2026 `task4` run one task. All randomness is seeded " +
+      "from the instance id and the day or game number, so reruns give identical tables. At the viva, any changed setting (a terrain cost, a stop, the fleet size, λ, a disruption) goes into one dictionary in `settings.py`, which every task, the planner and the dashboard read; impossible values are rejected with a message. Three checks guard the results: an independent checker re-tests every returned schedule against all " +
       "six constraints (all solved schedules passed); Minimax and Alpha-Beta are compared move by move; and the " +
       "replay recording was checked not to change a simulated day\u2019s results." },
 
@@ -235,8 +228,7 @@ module.exports = {
       ["AB d = 5, no ordering, tuned", "47 [35, 59]", "33", "20 [12, 32]", "46"],
       ["AB d = 5 vs a searching rival", "25 [16, 37]", "60", "15 [8, 26]", "26"],
     ] } },
-    { p: "**Looking ahead triples the van’s safety** (Table VII, Fig. 4): losses fall from 60% for the OEL route " +
-      "to 20% at depth 5, and the intervals do not overlap; depth 1 loses 45% and depth 3 30%. Minimax and " +
+    { p: "**Looking ahead makes the van much safer, but it does not win more** (Table VII, Fig. 4). Losses fall from 60% for the OEL route to 20–22% at depth 5, and the intervals do not overlap; depth 1 loses 45% and depth 3 30%. Wins stay level (33–47% at depth 5 against 35%, all intervals overlapping): most games the search saves end as draws. Minimax and " +
       "Alpha-Beta with the same move order played identical games while Alpha-Beta searched 174 nodes per move " +
       "against 451. Move ordering changed wins from 33% to 47% without changing any value, because it decides " +
       "which of several equally good moves is played. The tuned weights did not beat the first ones on the test " +
@@ -244,25 +236,25 @@ module.exports = {
       "price of caution is draws: the searching van burns fuel dodging. **Replanning:** at depth 5 the van " +
       "replanned 19.5 ± 1.5 times per game after slips and 18.4 ± 3.4 times after an unexpected rival " +
       "move, 44 forced replans per 100 moves, against 27 (slips only) for the OEL route; Fig. 5 shows a won game." },
+    { fig: { file: F + "T1_results.png", caption: "Win, draw and loss rates of each van policy over 60 games with " +
+      "95% confidence intervals." } },
     { fig: { file: F + "T1_example_game.png", width: 270, caption: "A won game (seed 1): our van (red) with its " +
       "16 slips boxed, and the interceptor (blue). After stop 2 the van takes tunnel T2 from (20, 13) to (15, 6) " +
       "to come back west instead of crossing the city." } },
-    { fig: { file: F + "T1_results.png", caption: "Win, draw and loss rates of each van policy over 60 games with " +
-      "95% confidence intervals." } },
 
     { h2: "Task 2: Fleet Scheduling" },
     { table: { caption: "Solvers over 10 days of each size (mean ± 95% CI)", cols: [0.55, 1.5, 0.62, 1.25, 1.0, 0.72],
       align: ["l", "l", "c", "c", "c", "c"], head: ["Day", "Method", "Solved", "Assignments", "Time (s)", "Cost"], rows: [
-      ["daily", "BT plain", "10/10", "250 ± 12", "0.010", "3,189"],
-      ["daily", "BT + MRV", "10/10", "112 ± 13", "0.027", "2,374"],
-      ["daily", "BT + FC", "10/10", "58 ± 0", "0.038", "2,543"],
-      ["daily", "**BT + MRV + FC**", "10/10", "**58 ± 0**", "0.050", "**2,284**"],
-      ["daily", "min-conflicts", "10/10", "18 ± 16", "0.020", "3,328"],
-      ["stress", "BT plain", "0/10", "20,000 (limit)", "0.25", "–"],
-      ["stress", "BT + MRV", "0/10", "20,000 (limit)", "0.21", "–"],
-      ["stress", "BT + FC", "0/10", "20,000 (limit)", "16.4 ± 9.6", "–"],
-      ["stress", "BT + MRV + FC", "1/10", "18,531 ± 3,323", "10.4 ± 3.3", "3,982"],
-      ["stress", "**min-conflicts**", "**10/10**", "**2,972 ± 3,183**", "**4.3 ± 4.1**", "4,599"],
+      ["daily", "BT plain", "10/10", "250 ± 12", "0.009", "3,189"],
+      ["daily", "BT + MRV", "10/10", "112 ± 13", "0.031", "2,374"],
+      ["daily", "BT + FC", "10/10", "58 ± 0", "0.036", "2,543"],
+      ["daily", "**BT + MRV + FC**", "10/10", "**58 ± 0**", "0.048", "**2,284**"],
+      ["daily", "min-conflicts", "10/10", "18 ± 16", "0.018", "3,328"],
+      ["stress", "BT plain", "0/10", "20,000 (limit)", "0.26", "–"],
+      ["stress", "BT + MRV", "0/10", "20,000 (limit)", "0.23", "–"],
+      ["stress", "BT + FC", "0/10", "20,000 (limit)", "15.6 ± 7.2", "–"],
+      ["stress", "BT + MRV + FC", "1/10", "18,531 ± 3,323", "11.1 ± 3.5", "3,982"],
+      ["stress", "**min-conflicts**", "**10/10**", "**2,972 ± 3,183**", "**4.4 ± 4.3**", "4,599"],
     ], note: "Daily: 53 parcels; stress: 128. Assignments: values tried by backtracking, reassignments by min-conflicts. Cost: total route cost of the solved schedules." } },
     { fig: { file: F + "T2_schedule_daily.png", caption: "Day 0 schedule from backtracking with MRV and forward " +
       "checking: parcels and tour cost per trip, charging slots, and the tunnel-maintenance slots (*) where trips " +
@@ -271,11 +263,11 @@ module.exports = {
       "assignments for 58 variables on all 10 days (Fig. 6 shows day 0). It also gives better schedules, 14.5 trips and cost 2,284 " +
       "against 25.5 trips and 3,328 for min-conflicts, because value ordering puts each parcel where it adds " +
       "least, while min-conflicts stops at the first schedule without conflicts. **Stress instance: min-conflicts.** " +
-      "It solved all 10 days in 4.3 s on average (Fig. 7), while backtracking solved 1 of 10 within 20,000 assignments. With " +
+      "It solved all 10 days in 4.4 s on average (Fig. 7), while backtracking solved 1 of 10 within 20,000 assignments. With " +
       "128 parcels and a tight battery an early choice (a charging slot, which van takes a far parcel) can doom " +
       "the search many levels down; forward checking looks one step ahead, so backtracking spends its budget " +
       "reordering the bottom of a hopeless subtree, whereas min-conflicts repairs any variable at any time. Forward " +
-      "checking is also the expensive part there (16 s against 0.2 s for plain backtracking) because every " +
+      "checking is also the expensive part there (16 s against 0.3 s for plain backtracking) because every " +
       "assignment re-tests many values with exact tours." },
     { fig: { file: F + "T2_min_conflicts.png", width: 300, caption: "Conflicted variables per min-conflicts step " +
       "on day 0. The daily day is repaired in about 25 steps; the stress day climbs out of several plateaus and " +
@@ -314,14 +306,14 @@ module.exports = {
       ["Q4a", ".418", "249 (25%)", ".025", ".001"], ["Q4b", ".203", "96 (10%)", ".035", ".003"], ["Q5", ".980", "**1.8 (0.2%)**", ".020", ".007"],
     ], note: "20 repeats at N = 1,000 and 5 at N = 100,000 samples generated." } },
     { p: "One hundred times more samples gives about ten times smaller error, the 1/√N rate of Monte Carlo; at " +
-      "100,000 samples every answer is within 0.009 of exact (Fig. 8). The error is set by the *accepted* samples: " +
+      "100,000 samples every answer in every repeat is within 0.014 of exact (Fig. 8). The error is set by the *accepted* samples: " +
       "Q4a keeps 25% and is the most accurate, while Q5’s evidence has probability 0.002, so 1,000 samples keep " +
       "fewer than 2 and even 100,000 keep only 179. Q5’s small error at N = 1,000 is luck, since its true value " +
       "is near 1. Exact inference takes milliseconds on this network; likelihood weighting would suit rare " +
       "evidence better." },
     { fig: { file: F + "T3_sampling_error.png", width: 280, caption: "Rejection-sampling error against the exact answers for " +
       "1,000 and 100,000 samples." } },
-    { table: { caption: "Cost multiplier 1 + λP(delay) per zone", cols: [1.9, 0.75, 0.75, 0.75, 0.85], align: ["l", "c", "c", "c", "c"], head: ["Scenario", "centre", "north", "south", "east-west"], rows: [
+    { table: { caption: "Risk multiplier of the cell cost per zone", cols: [1.9, 0.75, 0.75, 0.75, 0.85], align: ["l", "c", "c", "c", "c"], head: ["Scenario", "centre", "north", "south", "east-west"], rows: [
       ["no evidence", "1.46", "1.19", "1.25", "1.22"], ["rain + rush hour", "1.82", "1.38", "1.50", "1.47"],
       ["rush hour + event in centre", "**2.13**", "1.32", "1.42", "1.38"], ["storm + worn van", "2.18", "2.18", "2.18", "2.18"],
     ] } },
@@ -338,47 +330,52 @@ module.exports = {
       "risk-aware route (around it) during rush hour with a public event in the centre." } },
 
     { h2: "Task 4: Configurations and the Dispatcher" },
-    { table: { caption: "Configurations over 10 days (mean ± 95% t-interval)", cols: [0.5, 1.1, 1.05, 1.05, 1.0], head: ["", "On-time rate", "Route cost", "Interceptions", "Undelivered"], rows: [
-      ["C0", "0.586 ± 0.047", "5,823 ± 286", "27.1 ± 4.1", "10.0 ± 2.4"],
-      ["C1", "**0.681 ± 0.064**", "4,316 ± 269", "**21.3 ± 2.7**", "**2.1 ± 2.0**"],
-      ["C2", "0.669 ± 0.070", "**4,197 ± 254**", "21.5 ± 3.8", "3.3 ± 2.5"],
+    { table: { caption: "Configurations over 40 days (mean ± 95% t-interval)", cols: [0.4, 1.15, 1.05, 1.0, 1.0], head: ["", "On-time rate", "Route cost", "Interceptions", "Undelivered"], rows: [
+      ["C0", "0.589 ± 0.041", "6,450 ± 186", "25.9 ± 2.2", "7.2 ± 1.3"],
+      ["C1", "**0.672 ± 0.037**", "**4,310 ± 159**", "**19.1 ± 1.7**", "**3.7 ± 1.1**"],
+      ["C2", "0.659 ± 0.039", "4,351 ± 180", "21.0 ± 2.4", "3.7 ± 1.2"],
     ] } },
-    { table: { caption: "Paired differences over the same 10 days", cols: [0.75, 1.3, 0.9, 1.45, 0.6], align: ["l", "l", "c", "c", "c"], head: ["", "Metric", "Mean", "95% CI", "p"], rows: [
-      ["C1−C0", "on-time rate", "**+0.095**", "[+0.043, +0.147]", "0.003"],
-      ["C1−C0", "route cost", "**−1,507**", "[−1,711, −1,303]", "<0.001"],
-      ["C1−C0", "interceptions", "**−5.8**", "[−10.3, −1.3]", "0.016"],
-      ["C2−C1", "on-time rate", "−0.012", "[−0.049, +0.025]", "0.49"],
-      ["C2−C1", "route cost", "−118", "[−314, +77]", "0.21"],
-      ["C2−C1", "slow-cell time", "−81", "[−198, +36]", "0.15"],
-      ["C2−C1", "interceptions", "+0.2", "[−2.6, +3.0]", "0.87"],
+    { table: { caption: "Paired differences over the same 40 days", cols: [0.75, 1.3, 0.9, 1.45, 0.6], align: ["l", "l", "c", "c", "c"], head: ["", "Metric", "Mean", "95% CI", "p"], rows: [
+      ["C1−C0", "on-time rate", "**+0.083**", "[+0.047, +0.119]", "<0.001"],
+      ["C1−C0", "route cost", "**−2,140**", "[−2,375, −1,906]", "<0.001"],
+      ["C1−C0", "interceptions", "**−6.8**", "[−9.1, −4.5]", "<0.001"],
+      ["C1−C0", "undelivered", "**−3.6**", "[−5.3, −1.8]", "<0.001"],
+      ["C1−C0", "late parcels", "−1.3", "[−3.2, +0.6]", "0.17"],
+      ["C2−C1", "on-time rate", "−0.013", "[−0.037, +0.011]", "0.29"],
+      ["C2−C1", "route cost", "+41", "[−81, +163]", "0.50"],
+      ["C2−C1", "slow-cell time", "−5", "[−78, +67]", "0.89"],
+      ["C2−C1", "interceptions", "+2.0", "[−0.3, +4.2]", "0.08"],
     ] } },
-    { fig: { file: "report/figures/configs.png", width: 300, caption: "C0, C1 and C2 over 10 simulated days: means " +
+    { table: { caption: "On-time rate by delivery zone (40 days)", cols: [0.9, 0.75, 0.6, 0.6, 0.6, 1.75], align: ["l", "c", "c", "c", "c", "c"], head: ["Zone", "Parcels", "C0", "C1", "C2", "C2−C1 [95% CI]"], rows: [
+      ["centre", "16.7", "0.58", "0.69", "0.66", "−0.026 [−0.077, +0.025]"],
+      ["north", "13.2", "0.57", "0.67", "0.67", "−0.002 [−0.045, +0.041]"],
+      ["south", "13.9", "0.60", "0.66", "0.67", "+0.011 [−0.040, +0.062]"],
+      ["east-west", "15.2", "0.58", "0.66", "0.63", "−0.032 [−0.065, +0.001]"],
+    ], note: "Parcels: mean per day. C0 to C2: mean on-time rate." } },
+    { fig: { file: "report/figures/configs.png", width: 300, caption: "C0, C1 and C2 over 40 simulated days: means " +
       "with 95% confidence intervals." } },
     { p: "**Scheduling with the CSP is the large gain** (Tables XV–XVI, Fig. 10). C0 packs vans without checking " +
-      "trip length or battery: its vans wait for charge 20.7 times a day against 5.9 for C1, it drives 35% more, " +
-      "slips 110 more times, meets rivals more often and leaves 10 parcels a day undelivered. **Risk-aware costs " +
-      "(C2) change no outcome significantly.** They lean the expected way (3% less route cost, 4% less time lost to " +
-      "slow cells) but every interval includes zero. This repeats the Task 3 finding: the depot sits in the riskiest " +
-      "zone, so every trip starts and ends there whatever the costs say; risk changes only cross-town legs, and " +
-      "trips of about three stops around the depot have few. Interceptions are equal in C1 and C2 because rivals " +
-      "chase vans, not zones; a rival-aware route would be a natural C3." },
+      "trip length or battery: its trips have to wait for a charge 14.9 times a day against 3.5 for C1, it drives 50% " +
+      "more, slips 146 more times, meets rivals more often and leaves twice as many parcels undelivered. Only the " +
+      "number of late parcels does not change significantly. **Risk-aware costs (C2) change no outcome " +
+      "significantly**, on any metric or in any zone (Table XVII); every interval for C2 − C1 includes zero. This " +
+      "fits the Task 3 finding: the depot sits in the riskiest zone, so every trip starts and ends there whatever " +
+      "the costs say; risk changes only cross-town legs, and trips around the depot have few. Interceptions do not " +
+      "fall either, because rivals chase vans, not zones; a rival-aware route would be a natural C3. **More days " +
+      "mattered:** over the first 10 days alone the C1 gain is 0.108, above its 40-day value of 0.083." },
     { table: { caption: "Dispatcher on the 10 test requests", cols: [1.45, 0.75, 0.7, 0.75, 0.75, 0.7], head: ["Dispatcher", "Correct", "Wrong tool", "Invented", "Assumed", "Blocked"], align: ["l", "c", "c", "c", "c", "c"], rows: [
       ["rules (no LLM)", "10/10", "0", "0", "0", "2"],
       ["LLM, prompt v1", "10/10", "0", "0", "**1**", "0"],
-      ["LLM, prompt v2", "10/10", "0", "0", "0", "1"],
+      ["LLM, prompt v2", "10/10", "0", "0", "0", "0"],
     ], note: "Tests: plain route; stop 3 first; “east corridor” with rain and rush hour; concert in the centre; van 1 breakdown at slot 4; “six” rush parcels; day 3 with the full system; day 3 planner-only; van 7 (must refuse); stop 5 (must refuse)." } },
-    { p: "**Dispatcher failures** (Table XVII). The LLM chose the right tool in every test, mapped “east corridor” " +
+    { p: "**Dispatcher failures** (Table XVIII). The LLM chose the right tool in every test, mapped “east corridor” " +
       "to the east-west zone, “concert” to a public event and “six” to 6, and refused van 7 and stop " +
       "5 in plain words. The important failure is subtler. With prompt v1, in test 3 it filled in `public_event: " +
       "false` and `vehicle_worn: false`, which the user never said. The answer fell from P(delay) = 0.391 to 0.225, " +
-      "**understating the risk by 42%**, and it happened in both v1 runs. The argument check cannot catch it because " +
+      "**understating the risk by 42%**, and it happened in all three runs that left this rule to the prompt. (In a fourth run our tool descriptions also said to leave such values out, and v1 then assumed nothing, so the wording of either one matters.) The argument check cannot catch it because " +
       "the values are legal, only unasked for, so our test judge reports *assumed* values separately from invented " +
       "ones. Prompt v2 adds one rule, leave out every optional parameter the user did not mention because an " +
-      "omitted condition is averaged over, and removed the assumption. Twice the model sent a wrongly typed " +
-      "argument (`stops` as a string; `null` for optional fields); Groq’s schema check rejected the call, our " +
-      "loop logged it as blocked, and the model corrected itself. The rule dispatcher also scored 10/10, but its " +
-      "keywords were written against these requests and it *invented* slot 0 for test 9, so it is a fallback, not " +
-      "a benchmark." },
+      "omitted condition is averaged over, and removed the assumption. Two more failures appeared outside the final run. The model sometimes sent `null` for optional fields, which Groq’s schema check rejected; `null` now means *not given*. Once it used up its rounds and gave no answer, so the last round now asks for one in words, and the judge fails any request without an answer. The rule dispatcher also scored 10/10, but its keywords were written against these requests, so it is a fallback, not a benchmark." },
 
     // ------------------------------------------------------------------ V
     { h1: "Ethics" },
@@ -390,10 +387,7 @@ module.exports = {
       "that a single λ hides. The people affected are residents and shops of those zones, who did nothing to " +
       "earn the label, and drivers sent on longer detours. **Our safeguards:** risk only multiplies travel cost, it " +
       "never removes a zone or refuses a parcel; every parcel is judged on time against the window first promised " +
-      "to the customer, so rescheduling cannot hide lateness; results are reported per zone and per configuration, " +
-      "and the dashboard shows the multiplier of every zone; λ is a visible instance parameter. We found no " +
-      "on-time benefit from C2, which argues for not deploying risk routing that shifts burden without a measured " +
-      "gain." },
+      "to the customer, so rescheduling cannot hide lateness; results are reported per zone and per configuration (Table XVII), and the dashboard shows the multiplier of every zone; λ is a visible instance parameter. We found no on-time benefit from C2 in any zone, and the clearest shift, 3 points fewer on-time parcels in the east-west zone, is a loss (not significant). That argues for not deploying risk routing that shifts burden without a measured gain." },
     { p: "**Who is affected if the dispatcher gives a confident but wrong answer.** The dispatcher user acts on its " +
       "numbers, and customers bear the result. Our prompt-v1 model answered a risk question fluently and " +
       "correctly in form, yet assumed two conditions and reported a 42% lower risk; nothing in the reply signalled " +
@@ -411,21 +405,18 @@ module.exports = {
     { bullets: [
       "Slips enter the evaluation (slip_risk), not the tree; expectiminimax would model them exactly at about 4× the branching.",
       "Thirty tuning games could not separate close weight vectors; the tuned weights did not hold up on test games.",
-      "One round trip per slot and lockstep movement simplify how real vans move; reschedules treat a van that has not charged as fully charged.",
+      "One round trip per slot, lockstep movement and the battery-swap rule simplify how real vans move.",
       "Min-conflicts does not optimise cost; a second phase (e.g. annealing that keeps feasibility) could close its 45% cost gap.",
       "Four zones make risk coarse, and the network’s arrows are our assumption; we did not compare structures with a score such as BIC.",
       "Vans do not evade rivals inside the daily simulation; the Task 1 search is used only in the game.",
-      "All results come from one generated city and 10 days; they speak for this instance, not for cities in general.",
+      "All results come from one generated city and 40 simulated days; they speak for this instance, not for cities in general.",
     ] },
 
     // ------------------------------------------------------------------ VII
     { h1: "Conclusion" },
-    { p: "One reused planner carried four very different techniques. Lookahead with a slip-aware evaluation tripled " +
-      "the van’s safety against an interceptor; backtracking with MRV and forward checking solved every daily " +
-      "schedule without backing up, while min-conflicts was the only practical choice on the stress day; a learned " +
+    { p: "One reused planner carried four very different techniques. Lookahead with a slip-aware evaluation cut the van’s losses to an interceptor from 60% to 20%, mostly by turning them into draws; backtracking with MRV and forward checking solved all ten daily instances without backing up, while min-conflicts was the only practical choice on the stress day; a learned " +
       "network reproduced its simulator and showed explaining away; and CSP scheduling was the single largest " +
-      "improvement to the integrated system. Risk-aware costs changed individual routes but not the daily outcome, " +
-      "because of where our depot lies. The LLM dispatcher was accurate in choosing tools, and its one real failure " +
+      "improvement to the integrated system. Risk-aware costs changed individual routes but not the daily outcome, most likely because of where our depot lies. The LLM dispatcher was accurate in choosing tools, and its one real failure " +
       "— confidently assuming what the user did not say — was caught only because we tested for it." },
 
   ],

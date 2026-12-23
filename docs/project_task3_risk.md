@@ -3,7 +3,7 @@
 Syed Muhammad Ali Jawwad (510557) | Muhammad Aashir Aslam (506616) | Ameer Usman (509042)
 
 Code: `delivery/risk.py` (simulator, counting, network, rejection sampling, risk-aware costs) and
-`delivery/task3.py` (experiments). Reproduce: `python run_all.py task3` (about 7 s). Outputs: `results/project/T3_*`.
+`delivery/task3.py` (experiments). Reproduce: `python run_all.py task3` (about 10 s). Outputs: `results/project/T3_*`.
 
 ## 1. The network
 
@@ -105,7 +105,7 @@ with different seeds.
 
 Findings:
 * **100× more samples gives about 10× smaller error**, the 1/√N rate expected of Monte Carlo. At 100,000 samples
-  every answer is within 0.009 of exact.
+  every answer in every repeat is within 0.014 of exact.
 * **The error is set by the *accepted* samples, not by N.** Rejection sampling wastes everything that disagrees with
   the evidence.
   * Q4a keeps 25% of the samples and is the most accurate.
@@ -113,7 +113,7 @@ Findings:
     N = 1,000 came from one or two samples. The small error is luck: the true value is close to 1.
   * Even at 100,000 samples, Q5 keeps only 179.
 * Rare evidence is exactly when rejection sampling fails. Likelihood weighting would keep every sample.
-* Exact inference answers each query in milliseconds. Sampling 100,000 takes about 35 ms vectorised. On a network
+* Exact inference answers each query in milliseconds. Sampling 100,000 takes about 40 ms vectorised. On a network
   this small, exact inference is the right tool. Sampling matters for networks too large for variable elimination.
 
 ## 5. Risk-aware costs for planning

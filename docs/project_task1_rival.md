@@ -10,8 +10,8 @@ Reproduce: `python run_all.py task1` (about 2 minutes). Outputs: `results/projec
 
 The brief asks for two functions that the rest of the project calls:
 
-* `plan(start, goals)`: our OEL A* with the PTM heuristic on a sub-problem with those goals.
-  It returns the optimal 242 on the full OEL task, as in the OEL.
+* `plan(start, goals)`: our OEL A* with the PTM heuristic on a sub-problem with those goals. It returns the route.
+  Its cost is the optimal 242 on the full OEL task, as in the OEL.
 * `cost(a, b)`: the cheapest travel cost between two cells. It uses a backward Dijkstra from `b`
   with terrain costs and tunnel jumps, cached per target, so every later query is a table lookup.
   Single-leg costs match `plan` exactly (for example start → stop 1 = 49 both ways).
@@ -140,8 +140,10 @@ The rival's forced wait every second round is why the trees are small: half of t
 
 Findings:
 
-* **Looking ahead triples the van's safety.** Losses fall from 60% (OEL route) to 20% at depth 5, and the
-  intervals do not overlap. Depth matters too: depth 1 sees only its own move and loses 45%, depth 3 loses 30%.
+* **Looking ahead makes the van much safer, but it does not win more.** Losses fall from 60% (OEL route) to 20–22%
+  at depth 5, and the intervals do not overlap. Wins stay level: 33–47% at depth 5 against 35%, all intervals
+  overlapping. Most games the search saves end as draws. Depth matters too: depth 1 sees only its own move and loses
+  45%, depth 3 loses 30%.
 * **Minimax and Alpha-Beta with the same move order played identical games** in all 60, while Alpha-Beta searched
   174 nodes per move against Minimax's 451. Pruning never changes what is played, only the cost.
 * **Move ordering changes the result (33% against 47% wins) without changing the value.** When several moves share

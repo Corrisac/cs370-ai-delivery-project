@@ -9,7 +9,7 @@ Tools (all call the code of Tasks 1-3 and the OEL planner):
 Every argument the LLM produces is checked by `validate` *before* the tool runs:
 types, allowed values, ranges, stop and vehicle numbers that exist, no unknown
 parameters. A failed check is not executed; the error goes back to the LLM,
-which may correct itself once. Every call and check is logged, so the test
+which may correct itself. Every call and check is logged, so the test
 table can show where the LLM picked a wrong tool or invented a value.
 
 LLM: Groq (OpenAI-style tool calling). Keys are read from GROQ_API_KEY, GROQ_API_KEY_2, ... in the
@@ -29,52 +29,61 @@ from delivery.risk import STATES
 
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 GROQ_FALLBACK = "openai/gpt-oss-20b"   # same family, smaller; its own daily quota (dashboard only, never in tests)
-MAX_ROUNDS = 3              # LLM <-> tool round trips per request
+MAX_ROUNDS = 4              # LLM <-> tool round trips per request; then one last call without tools,
+                            # so the user always gets an answer in words
 
 ZONES = STATES["zone"]
-TOOLS = [
-    {"type": "function", "function": {
-        "name": "plan_route",
-        "description": "Plan the van's route from the depot through delivery stops of our city. "
-                       "Stops are numbered 1, 2, 3.",
-        "parameters": {"type": "object", "properties": {
-            "stops": {"type": "array", "items": {"type": "integer"},
-                      "description": "Stop numbers to visit (default: all stops)."},
-            "first_stop": {"type": "integer", "description": "Stop that must be delivered first, if the user asks."},
-            "risk_aware": {"type": "boolean", "description": "Use risk-aware costs (avoid likely delays)."},
-            "weather": {"type": "string", "enum": STATES["weather"]},
-            "rush_hour": {"type": "boolean"},
-            "event_zone": {"type": "string", "enum": ZONES, "description": "Zone with a public event, if any."},
-        }, "required": []}}},
-    {"type": "function", "function": {
-        "name": "simulate",
-        "description": "Simulate one delivery day and report on-time rate, route cost and rival interceptions. "
-                       "Config C0 = OEL planner only, C1 = with CSP scheduling, C2 = C1 with risk-aware costs.",
-        "parameters": {"type": "object", "properties": {
-            "day": {"type": "integer", "description": "Day number, 0-99."},
-            "config": {"type": "string", "enum": ["C0", "C1", "C2"]},
-        }, "required": ["day", "config"]}}},
-    {"type": "function", "function": {
-        "name": "reschedule",
-        "description": "Apply a disruption to today's plan and re-solve the fleet schedule. Vans are numbered 0-4.",
-        "parameters": {"type": "object", "properties": {
-            "event": {"type": "string", "enum": ["vehicle_breakdown", "rush_parcel", "rival_swarm"]},
-            "slot": {"type": "integer", "description": "Time slot 0-9 when it happens."},
-            "vehicle": {"type": "integer", "description": "Broken van (vehicle_breakdown only)."},
-            "parcels": {"type": "integer", "description": "Number of new parcels (rush_parcel only)."},
-        }, "required": ["event", "slot"]}}},
-    {"type": "function", "function": {
-        "name": "query_risk",
-        "description": "Probability of a delivery delay in one zone of the city (centre, north, south, east_west), "
-                       "given what is observed.",
-        "parameters": {"type": "object", "properties": {
-            "zone": {"type": "string", "enum": ZONES},
-            "weather": {"type": "string", "enum": STATES["weather"]},
-            "rush_hour": {"type": "boolean"},
-            "public_event": {"type": "boolean"},
-            "vehicle_worn": {"type": "boolean"},
-        }, "required": ["zone"]}}},
-]
+
+
+def make_tools(city):
+    """The JSON schemas sent to the LLM, with the numbers of this instance. Optional parameters
+    may be null: the model sometimes writes null for "not given", and that must not cost a round.
+    The descriptions do not say when to leave a value out: that rule is what prompt v2 tests."""
+    n, fleet, slots = len(city.stops), city.project["fleet_size"], city.project["horizon_slots"]
+
+    def opt(kind, text, enum=None):
+        p = {"type": [kind, "null"], "description": text}
+        if enum:
+            p["enum"] = [*enum, None]
+        if kind == "array":
+            p["items"] = {"type": "integer"}
+        return p
+
+    def tool(name, text, props, required):
+        return {"type": "function", "function": {"name": name, "description": text, "parameters": {
+            "type": "object", "properties": props, "required": required}}}
+
+    return [
+        tool("plan_route",
+             f"Plan the van's route from the depot through delivery stops of our city. Stops are numbered 1 to {n}.",
+             {"stops": opt("array", "Stop numbers to visit (default: all stops)."),
+              "first_stop": opt("integer", "Stop that must be delivered first."),
+              "risk_aware": opt("boolean", "Use risk-aware costs (avoid likely delays)."),
+              "weather": opt("string", "Current weather.", STATES["weather"]),
+              "rush_hour": opt("boolean", "Is it rush hour?"),
+              "event_zone": opt("string", "Zone with a public event.", ZONES)}, []),
+        tool("simulate",
+             "Simulate one delivery day and report on-time rate, route cost and rival interceptions. "
+             "Config C0 = OEL planner only, C1 = with CSP scheduling, C2 = C1 with risk-aware costs (the full system).",
+             {"day": {"type": "integer", "description": "Day number, 0-99."},
+              "config": {"type": "string", "enum": ["C0", "C1", "C2"]}}, ["day", "config"]),
+        tool("reschedule",
+             f"Apply a disruption to today's plan and re-solve the fleet schedule. Vans are numbered 0-{fleet - 1}.",
+             {"event": {"type": "string", "enum": ["vehicle_breakdown", "rush_parcel", "rival_swarm"]},
+              "slot": {"type": "integer", "description": f"Time slot 0-{slots - 1} when it happens."},
+              "vehicle": opt("integer", "Broken van (vehicle_breakdown only)."),
+              "parcels": opt("integer", "Number of new parcels (rush_parcel only).")}, ["event", "slot"]),
+        tool("query_risk",
+             "Probability of a delivery delay in one zone of the city (centre, north, south, east_west), "
+             "given what is observed.",
+             {"zone": {"type": "string", "enum": ZONES},
+              "weather": opt("string", "Current weather.", STATES["weather"]),
+              "rush_hour": opt("boolean", "Is it rush hour?"),
+              "public_event": opt("boolean", "Is there a public event in the zone?"),
+              "vehicle_worn": opt("boolean", "Is the van worn?")}, ["zone"]),
+    ]
+
+
 SYSTEM_V1 = ("You are the dispatcher of a delivery control tower. Answer the user's request by calling exactly one "
              "of the tools when one fits. Use only values the user gave or that the tool descriptions define; "
              "never guess a stop, van, zone or slot that does not exist. If the request cannot be done with valid "
@@ -90,17 +99,19 @@ SYSTEM = ("You are the dispatcher of a delivery control tower. Answer the user's
 # ------------------------------------------------------------------ argument checks
 
 class Toolbox:
-    """The four tools on top of our system, with argument validation."""
+    """The four tools on top of our system, with argument validation.
+    today: the simulated day that `reschedule` works on (the dashboard sets it to the day on screen)."""
 
-    def __init__(self, city, tower):
-        self.city, self.tower = city, tower
+    def __init__(self, city, tower, today=0):
+        self.city, self.tower, self.today = city, tower, today
+        self.tools = make_tools(city)
         self.n_stops = len(city.stops)
         self.fleet = city.project["fleet_size"]
         self.horizon = city.project["horizon_slots"]
 
     def validate(self, name, args):
         """Returns a list of problems (empty = safe to run)."""
-        spec = next((t["function"] for t in TOOLS if t["function"]["name"] == name), None)
+        spec = next((t["function"] for t in self.tools if t["function"]["name"] == name), None)
         if spec is None:
             return [f"unknown tool '{name}'"]
         if not isinstance(args, dict):
@@ -116,7 +127,9 @@ class Toolbox:
             p = props.get(k)
             if p is None:
                 continue
-            typ = p["type"]
+            typ = p["type"] if isinstance(p["type"], str) else p["type"][0]
+            if v is None and typ != p["type"]:            # null for an optional parameter = not given
+                continue
             ok = {"integer": isinstance(v, int) and not isinstance(v, bool), "boolean": isinstance(v, bool),
                   "string": isinstance(v, str), "array": isinstance(v, list)}[typ]
             if not ok:
@@ -126,7 +139,10 @@ class Toolbox:
                 errs.append(f"'{k}'={v!r} is not one of {p['enum']}")
         if errs:
             return errs
+        args = given(args)
         # meaning checks: values must exist in our instance
+        if args.get("stops") == []:
+            errs.append("stops is empty")
         stops = args.get("stops", []) + ([args["first_stop"]] if "first_stop" in args else [])
         for s in stops:
             if not isinstance(s, int) or not 1 <= s <= self.n_stops:
@@ -147,7 +163,7 @@ class Toolbox:
         return errs
 
     def run(self, name, args):
-        return getattr(self, f"_{name}")(**args)
+        return getattr(self, f"_{name}")(**given(args))
 
     # ------------------------------------------------------------ the tools
     def _plan_route(self, stops=None, first_stop=None, risk_aware=False, weather=None, rush_hour=None,
@@ -166,18 +182,21 @@ class Toolbox:
             zev = {event_zone: {"public_event": "yes"}} if event_zone else None
             cm, risk = self.tower.risk.risk_cost_map(ev, zev)
             planner = Planner(city, cost_map=cm)
-        route, cost = [city.start], 0.0
         if first_stop:
-            leg, c = planner.plan(city.start, [city.stops[first_stop - 1]])
-            route, cost = leg, c
-            chosen = [s for s in chosen if s != city.stops[first_stop - 1]]
-        if chosen:
-            leg, c = planner.plan(route[-1], chosen)
-            route, cost = route + leg[1:], cost + c
-        order = [city.stops.index(c) + 1 for c in dict.fromkeys(c for c in route if c in city.stops)]
-        plain = sum(dict(self.tower.planners[0].moves_from(a))[b] for a, b in zip(route, route[1:]))
-        out = dict(stop_order=order, moves=len(route) - 1, plain_cost=plain, planner_cost=round(cost, 1))
+            route, cost = planner.plan_first(city.start, city.stops[first_stop - 1], chosen)
+        else:
+            route, cost = planner.plan(city.start, chosen)
+        if route is None:
+            return dict(error="no route delivers the stops in that order")
+        order = [city.stops.index(c) + 1 for c in dict.fromkeys(c for c in route if c in chosen)]
+        steps = [dict(self.tower.planners[0].moves_from(a))[b] for a, b in zip(route, route[1:])]
+        # the ice cream melts on every move until its stop is reached
+        ice = city.ice_cream_stop
+        melt = city.melt_penalty * (route.index(ice) if ice in chosen else 0)
+        out = dict(stop_order=order, moves=len(steps), terrain_cost=round(sum(steps), 1), melt_cost=melt,
+                   total_cost=round(sum(steps) + melt, 1))
         if risk:
+            out["risk_weighted_cost"] = round(cost, 1)
             out["zone_delay_probability"] = {z: round(p, 3) for z, p in risk.items()}
         return out
 
@@ -188,34 +207,48 @@ class Toolbox:
                     rival_interceptions=log.interceptions, reschedules=log.reschedules)
 
     def _reschedule(self, event, slot, vehicle=None, parcels=None):
-        """Re-solve day 0 from `slot` on with this disruption, as the control tower would."""
+        """Re-solve today's schedule from `slot` on with this disruption, as the control tower would.
+
+        The morning schedule is taken as driven to plan up to `slot`: its parcels are delivered,
+        its charges taken and the energy used. The CSP then schedules what is left."""
         from dataclasses import replace
         from delivery.control import csp_schedule
-        from delivery.fleet import Parcel, make_day
-        day = make_day(self.city, seed=0, planners=self.tower.planners)
+        from delivery.fleet import FleetCSP, make_day
+        day = make_day(self.city, seed=self.today, planners=self.tower.planners)
+        assign, charge, _, _ = csp_schedule(day, seed=self.today)
+        morning, trips = FleetCSP(day), {}
+        for pid, (v, t) in assign.items():
+            trips.setdefault((v, t), []).append(pid)
+        energy = {}
+        for v in range(day.fleet):
+            costs = morning.vehicle_costs(trips, v)
+            charged = charge[v] < slot
+            used = sum(c for t, c in costs.items() if t < slot and (not charged or t > charge[v]))
+            energy[v] = day.battery - used
+        done = {pid for pid, (v, t) in assign.items() if t < slot}
         blocked = set()
         note = ""
         if event == "vehicle_breakdown":
             blocked = {(vehicle, t) for t in range(slot, day.horizon)}
             note = f"van {vehicle} removed from slot {slot} on"
         elif event == "rush_parcel":
-            for k in range(parcels):
-                cell = self.tower.cells[(37 * k + 11) % len(self.tower.cells)]
-                day.parcels.append(Parcel(len(day.parcels), cell, "standard", (slot, day.horizon - 1)))
+            day.parcels += self.tower.rush_parcels(day, parcels, slot, self.today)
             note = f"{parcels} new parcels due by slot {day.horizon - 1}"
         else:
             note = "rival swarm: schedule re-solved (risk handled by risk-aware routing)"
-        todo = [p for p in day.parcels if p.window[1] >= slot]
+        todo = [p for p in day.parcels if p.pid not in done]
         sub = replace(day, parcels=[replace(p, pid=k) for k, p in enumerate(todo)])
         t0 = time.perf_counter()
-        assign, charge, method = csp_schedule(sub, None, None, slot, frozenset(blocked))
+        new, charge, method, broken = csp_schedule(sub, slot, frozenset(blocked), energy, seed=self.today)
         per_van = {}
-        for v, t in assign.values():
-            per_van.setdefault(v, set()).add(t)
-        return dict(event=event, slot=slot, note=note, parcels_rescheduled=len(todo), solver=method,
-                    seconds=round(time.perf_counter() - t0, 2),
-                    trips_per_van={f"van {v}": len(ts) for v, ts in sorted(per_van.items())},
-                    charging_slots={f"van {v}": c for v, c in sorted(charge.items())})
+        for val in new.values():
+            if val is not None:
+                per_van.setdefault(val[0], set()).add(val[1])
+        return dict(day=self.today, event=event, slot=slot, note=note, already_delivered=len(done),
+                    parcels_rescheduled=len(todo), not_possible_today=sum(v is None for v in new.values()),
+                    solver=method, broken_rules=broken or "none", seconds=round(time.perf_counter() - t0, 2),
+                    trip_slots={f"van {v}": sorted(ts) for v, ts in sorted(per_van.items())},
+                    charging_slots={f"van {v}": c for v, c in sorted(charge.items()) if c is not None})
 
     def _query_risk(self, zone, weather=None, rush_hour=None, public_event=None, vehicle_worn=None):
         ev = {"zone": zone}
@@ -230,6 +263,11 @@ class Toolbox:
         p = self.tower.risk.query("delay", ev)["yes"]
         return dict(zone=zone, evidence=ev, p_delay=round(p, 3),
                     cost_multiplier=round(1 + self.tower.risk.lam * p, 3))
+
+
+def given(args):
+    """The arguments that carry a value (null means the same as leaving the parameter out)."""
+    return {k: v for k, v in args.items() if v is not None}
 
 
 # ------------------------------------------------------------------ dispatchers
@@ -273,7 +311,7 @@ class LLMDispatcher:
         self.turn = 0                     # requests alternate between the keys
         self.spent = set()                # (key index, model) pairs whose daily quota is used up
 
-    def _create(self, messages, retries=4):
+    def _create(self, messages, retries=4, tool_choice="auto"):
         """One chat call. Calls alternate between the Groq keys so each one's free-tier quota lasts longer.
         Per-minute limit (HTTP 429 'Rate limit reached'): try another key, else wait as long as Groq asks.
         Daily limit: stop using that key for this model, try the other keys, and only then switch to the
@@ -289,8 +327,9 @@ class LLMDispatcher:
             i = live[self.turn % len(live)]
             self.turn += 1
             try:
-                return self.clients[i].chat.completions.create(model=self.model, messages=messages, tools=TOOLS,
-                                                               tool_choice="auto", temperature=0)
+                return self.clients[i].chat.completions.create(model=self.model, messages=messages,
+                                                               tools=self.toolbox.tools, tool_choice=tool_choice,
+                                                               temperature=0)
             except Exception as exc:
                 text = str(exc)
                 if "Rate limit reached" not in text:
@@ -349,11 +388,19 @@ class LLMDispatcher:
                     content = json.dumps(rec["result"], default=str)
                 calls.append(rec)
                 messages.append({"role": "tool", "tool_call_id": c.id, "content": content})
-        return dict(answer="(stopped after too many tool calls)", calls=calls)
+        # out of rounds: ask for the answer in words, without another tool call
+        messages.append({"role": "user", "content": "Answer the request now in one or two sentences, from the "
+                                                    "tool results above. Do not call a tool."})
+        try:
+            answer = self._create(messages, tool_choice="none").choices[0].message.content or ""
+        except Exception:
+            answer = ""
+        return dict(answer=answer, calls=calls)
 
 
 class RuleDispatcher:
-    """No LLM: keyword rules. The offline fallback, and a baseline for the tests."""
+    """No LLM: keyword rules. The offline fallback, and a baseline for the tests. Values the user
+    did not give are left out, so the check reports them as missing instead of the rules inventing one."""
     name = "Rules (no LLM)"
 
     def __init__(self, toolbox):
@@ -369,8 +416,8 @@ class RuleDispatcher:
             zone = next((z for z in ZONES if z in t), None)
             if zone is None:
                 zone = ("east_west" if ("east" in t or "west" in t) else "north" if "north" in t
-                        else "south" if "south" in t else "centre")
-            args = {"zone": zone}
+                        else "south" if "south" in t else None)
+            args = {"zone": zone} if zone else {}
             w = next((w for w in STATES["weather"] if w in t or (w == "rain" and "raining" in t)), None)
             if w:
                 args["weather"] = w
@@ -381,22 +428,27 @@ class RuleDispatcher:
             return "query_risk", args
         if any(w in t for w in ("broke", "breakdown", "broken")):
             van = next((n for n in nums if "van" in t or "vehicle" in t), None)
-            slot = int(m.group(1)) if (m := re.search(r"slot (\d+)", t)) else 0
-            args = {"event": "vehicle_breakdown", "slot": slot}
+            args = {"event": "vehicle_breakdown"}
+            if (m := re.search(r"slot (\d+)", t)):
+                args["slot"] = int(m.group(1))
             if (m := re.search(r"(?:van|vehicle) (\d+)", t)):
                 args["vehicle"] = int(m.group(1))
             elif van is not None:
                 args["vehicle"] = van
             return "reschedule", args
         if any(w in t for w in ("urgent", "rush parcel", "new parcels", "came in", "extra parcels")):
-            slot = int(m.group(1)) if (m := re.search(r"slot (\d+)", t)) else 0
-            count = next((n for n in nums if n != slot), 1)
-            return "reschedule", {"event": "rush_parcel", "slot": slot, "parcels": count}
+            args = {"event": "rush_parcel"}
+            if (m := re.search(r"slot (\d+)", t)):
+                args["slot"] = int(m.group(1))
+            count = next((n for n in nums if n != args.get("slot")), None)
+            if count is not None:
+                args["parcels"] = count
+            return "reschedule", args
         if any(w in t for w in ("simulate", "run day", "on-time", "on time", "how would")):
-            day = int(m.group(1)) if (m := re.search(r"day (\d+)", t)) else 0
+            args = {"day": int(m.group(1))} if (m := re.search(r"day (\d+)", t)) else {}
             cfg = "C0" if any(w in t for w in ("old", "planner-only", "planner only", "c0")) else \
                 "C1" if "c1" in t else "C2"
-            return "simulate", {"day": day, "config": cfg}
+            return "simulate", {**args, "config": cfg}
         if any(w in t for w in ("route", "deliver", "plan", "stop")):
             args = {}
             if (m := re.search(r"stop (\d+) first", t)):
@@ -453,18 +505,18 @@ TESTS = [
 ]
 
 
-def assumed_values(expected_args, args):
+def assumed_values(expected_args, args, n_stops):
     """Arguments the request did not give and the expectation does not need: values the dispatcher assumed.
     Passing all stops, or risk_aware=False, says nothing new and is not counted."""
     extra = {}
-    for k, v in (args or {}).items():
-        if k in expected_args or (k == "stops" and sorted(v) == [1, 2, 3]) or (k == "risk_aware" and v is False):
+    for k, v in given(args or {}).items():
+        if k in expected_args or (k == "stops" and sorted(v) == list(range(1, n_stops + 1))) or (k == "risk_aware" and v is False):
             continue
         extra[k] = v
     return extra
 
 
-def judge(expected_tool, expected_args, out):
+def judge(expected_tool, expected_args, out, n_stops=3):
     """Classify one dispatcher answer against the expectation."""
     calls = out["calls"]
     if out.get("error"):
@@ -488,7 +540,9 @@ def judge(expected_tool, expected_args, out):
         return f"WRONG: never produced valid arguments ({calls[-1]['problems']})", False, blocked
     if wrong:
         return f"WRONG value(s): {wrong}", True, blocked
-    extra = assumed_values(expected_args, final["args"])
+    if not (out.get("answer") or "").strip():
+        return "WRONG: right call but no answer to the user", False, blocked
+    extra = assumed_values(expected_args, final["args"], n_stops)
     note = (" (after a blocked first try)" if blocked else "") + \
         (f" but ASSUMED {json.dumps(extra)}" if extra else "")
     return "ok" + note, False, blocked
@@ -525,10 +579,12 @@ def evaluate_dispatchers(city, tower, dispatchers=None):
                 out = d.handle(req)
             except Exception as exc:                        # e.g. network error: record, keep going
                 out = dict(answer=f"error: {exc}", calls=[], error=str(exc))
-            verdict, invented, blocked = judge(tool, exp, out)
+            verdict, invented, blocked = judge(tool, exp, out, toolbox.n_stops)
             rows.append(dict(dispatcher=d.name, test=i, request=req, tests=trap, expected_tool=tool or "(refuse)",
                              tools_called=" -> ".join(c["tool"] for c in out["calls"]) or "-",
-                             final_args=json.dumps(out["calls"][-1]["args"]) if out["calls"] else "-",
+                             answered=bool((out["answer"] or "").strip()),
+                             final_args=json.dumps(given(out["calls"][-1]["args"])
+                                                   if isinstance(out["calls"][-1]["args"], dict) else out["calls"][-1]["args"]) if out["calls"] else "-",
                              blocked_by_check="; ".join(p for c in out["calls"] for p in c["problems"]) or "-",
                              verdict=verdict, invented_value=invented, seconds=round(time.perf_counter() - t0, 2),
                              answer=(out["answer"] or "")[:200]))
@@ -542,5 +598,6 @@ def summarise_dispatchers(table):
         wrong_tool=("verdict", lambda v: int(sum("WRONG tool" in x or "no tool" in x for x in v))),
         invented_or_wrong_value=("invented_value", "sum"),
         assumed_values=("verdict", lambda v: int(sum("ASSUMED" in x for x in v))),
+        answered=("answered", lambda v: int(sum(bool(x) for x in v))),
         blocked_by_check=("blocked_by_check", lambda v: int(sum(x != "-" for x in v)))).reset_index()
     return summary

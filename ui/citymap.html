@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0b0c0e;--panel:#111316;--panel2:#15171b;--line:#22252b;--line2:#2e323a;--ink:#ece9e2;--ink2:#a19d94;--ink3:#6d6a64;
+:root{--bg:#0b0c0e;--panel:#111316;--panel2:#15171b;--line:#22252b;--line2:#2e323a;--ink:#ece9e2;--ink2:#a19d94;--ink3:#8a867e;
 --signal:#d4ff3a;--crit:#dc3c3d;--warn:#fbb315;--good:#0aac23;
 --mono:'JetBrains Mono',Consolas,monospace;--sans:'Inter Tight','Segoe UI',system-ui,sans-serif;--serif:'Instrument Serif',Georgia,serif}
 *{box-sizing:border-box}
@@ -58,7 +58,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .ev .t{font-family:var(--mono);font-size:10px;color:var(--ink3)}
 .ev b{color:var(--ink);font-weight:500}
 @keyframes fadein{from{opacity:0;transform:translateY(-3px)}}
-@media (max-width:1150px){.side{grid-template-columns:1fr;overflow:auto}.col+.col{border-left:none;border-top:1px solid var(--line)}.sec.grow{min-height:220px}}
+@media (max-width:1150px){.side{grid-template-columns:1fr;grid-auto-rows:max-content;align-content:start;overflow:auto}.side>.col{height:auto;min-height:0;overflow:visible}.col+.col{border-left:none;border-top:1px solid var(--line)}.sec.grow{min-height:220px}}
 .lab{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink3);margin-bottom:10px;display:flex;justify-content:space-between}
 .big{font-size:30px;font-weight:500;letter-spacing:-.045em;line-height:1}
 .big em{font-family:var(--serif);font-weight:400;color:var(--ink2);letter-spacing:-.01em}

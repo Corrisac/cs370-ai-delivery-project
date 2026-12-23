@@ -37,6 +37,12 @@ Our own settings:
 **Domains.** X_p: vehicle in 0..4, slot in 0..9 (50 values), cut down by the unary constraints before search.
 C_v: slots 0..9.
 
+If a change at the viva makes some cell more expensive to reach (for example mud 9), the trip budget grows in steps of
+10 to the farthest round trip and the battery grows with it, so every parcel can still be delivered in any slot.
+
+**Rescheduling (Task 4)** uses the same CSP on the parcels and slots that are left. Each van then starts with the energy
+it has, and C_v may also be "no charge".
+
 **One trip per slot.** In a slot, a vehicle loads at the depot, delivers that slot's parcels in the cheapest order,
 and comes back.
 
@@ -97,16 +103,16 @@ min-conflicts. Backtracking gives up after 20,000 assignments, min-conflicts aft
 
 | Instance | Method | Solved | Assignments | Run time (s) | Trips | Total route cost |
 |---|---|---|---|---|---|---|
-| daily (53) | BT, plain | 10/10 | 250 ± 12 | 0.010 | 23.7 | 3,189 ± 135 |
-| daily (53) | BT + MRV | 10/10 | 112 ± 13 | 0.027 | 15.2 | 2,374 ± 221 |
-| daily (53) | BT + FC | 10/10 | 58 ± 0 | 0.038 | 16.6 | 2,543 ± 223 |
-| daily (53) | **BT + MRV + FC** | 10/10 | **58 ± 0** | 0.050 | **14.5** | **2,284 ± 139** |
-| daily (53) | Min-conflicts | 10/10 | 18 ± 16 | 0.020 | 25.5 | 3,328 ± 114 |
-| stress (128) | BT, plain | 0/10 | 20,000 (limit) | 0.25 | – | – |
-| stress (128) | BT + MRV | 0/10 | 20,000 (limit) | 0.21 | – | – |
-| stress (128) | BT + FC | 0/10 | 20,000 (limit) | 16.4 ± 9.6 | – | – |
-| stress (128) | BT + MRV + FC | 1/10 | 18,531 ± 3,323 | 10.4 ± 3.3 | 24 | 3,982 |
-| stress (128) | **Min-conflicts** | **10/10** | **2,972 ± 3,183** | **4.3 ± 4.1** | 30.1 | 4,599 ± 81 |
+| daily (53) | BT, plain | 10/10 | 250 ± 12 | 0.009 | 23.7 | 3,189 ± 135 |
+| daily (53) | BT + MRV | 10/10 | 112 ± 13 | 0.031 | 15.2 | 2,374 ± 221 |
+| daily (53) | BT + FC | 10/10 | 58 ± 0 | 0.036 | 16.6 | 2,543 ± 223 |
+| daily (53) | **BT + MRV + FC** | 10/10 | **58 ± 0** | 0.048 | **14.5** | **2,284 ± 139** |
+| daily (53) | Min-conflicts | 10/10 | 18 ± 16 | 0.018 | 25.5 | 3,328 ± 114 |
+| stress (128) | BT, plain | 0/10 | 20,000 (limit) | 0.26 | – | – |
+| stress (128) | BT + MRV | 0/10 | 20,000 (limit) | 0.23 | – | – |
+| stress (128) | BT + FC | 0/10 | 20,000 (limit) | 15.6 ± 7.2 | – | – |
+| stress (128) | BT + MRV + FC | 1/10 | 18,531 ± 3,323 | 11.1 ± 3.5 | 24 | 3,982 |
+| stress (128) | **Min-conflicts** | **10/10** | **2,972 ± 3,183** | **4.4 ± 4.3** | 30.1 | 4,599 ± 81 |
 
 Figures:
 * `T2_schedule_daily.png`: day 0 schedule from BT + MRV + FC. Shaded columns are tunnel-maintenance slots, and
@@ -123,7 +129,7 @@ Figures:
 * **Backtracking also gives better schedules.** It packs parcels into 14.5 trips (2,284 cost) against
   min-conflicts' 25.5 trips (3,328). Value ordering puts each parcel where it adds the least tour cost, while
   min-conflicts stops at the first schedule with no conflicts, however many trips it uses.
-* **Stress instance: min-conflicts.** It solved all 10 days in 4.3 s on average (one day took 15,458 steps; the
+* **Stress instance: min-conflicts.** It solved all 10 days in 4.4 s on average (one day took 15,458 steps; the
   others under 3,000). Backtracking solved 1 of 10 within 20,000 assignments.
   * With 128 parcels and a tight battery, an early choice can doom the search many levels down: a charging slot,
     or which vehicle takes a far parcel.
@@ -131,7 +137,7 @@ Figures:
     hopeless subtree.
   * Min-conflicts repairs any variable at any time, so a bad early choice costs it one step, not a subtree.
 * **Forward checking is the expensive part on the stress test.** BT + FC took 16 s to reach its limit, against
-  0.2 s for plain BT, because each assignment re-tests many values with exact tours. It still failed.
+  0.3 s for plain BT, because each assignment re-tests many values with exact tours. It still failed.
 * **Choosing the battery size shows the trade-off.** At 600, greedy backtracking finds the stress schedule without
   backtracking; at 450 neither method finds one (probably none exists). The interesting band, where local search
   wins, is narrow.
