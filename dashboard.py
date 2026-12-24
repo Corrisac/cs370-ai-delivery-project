@@ -62,7 +62,7 @@ def tuned_weights():
     """The evaluation weights tuned in Task 1 (the first weights if Task 1 has not been run)."""
     try:
         w = pd.read_csv(RESULTS / "T1_weights.csv")
-        return dict(zip(w.feature, w.tuned))
+        return dict(zip(w.feature, w.tuned, strict=True))
     except FileNotFoundError:
         return DEFAULT_WEIGHTS
 
