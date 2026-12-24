@@ -185,7 +185,7 @@ class RiskModel:
     def query(self, var, evidence=None):
         """Exact P(var | evidence) as {state: probability}."""
         f = self.ve.query([var], evidence=evidence or {}, show_progress=False)
-        return dict(zip(f.state_names[var], (float(x) for x in f.values)))
+        return dict(zip(f.state_names[var], (float(x) for x in f.values), strict=True))
 
     def p_delay(self, zone, evidence=None):
         ev = dict(evidence or {})
@@ -244,7 +244,7 @@ def rejection_sampling(cpts, var, evidence, n, seed=0, batch=200_000):
         accepted += int(keep.sum())
         done += m
     est = counts / counts.sum() if accepted else np.full(len(STATES[var]), np.nan)
-    return dict(zip(STATES[var], est)), accepted, time.perf_counter() - t0
+    return dict(zip(STATES[var], est, strict=True)), accepted, time.perf_counter() - t0
 
 
 # ------------------------------------------------------------------ the questions
