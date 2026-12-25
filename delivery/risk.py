@@ -13,16 +13,21 @@ One run = one van crossing one cell of our city. The simulator draws:
   delay             yes if the travel time is over 1.6x normal; the travel time
                     grows with congestion, bad weather and a worn vehicle, plus noise
 
-The Bayesian network has the same 7 variables. Its graph is our model of
-what causes what; its tables are learned from simulator runs by counting.
+The Bayesian network has the same 7 variables and 8 directed edges:
 
-    zone ----------> public_event
-      \                  |
-       v                 v
-    congestion <-- rush_hour, weather
-          \           /
-           v         v
-            delay <------ vehicle_condition
+    Roots (no incoming edges): zone, weather, rush_hour, vehicle_condition
+    Edges:
+      zone              -> public_event
+      zone              -> congestion
+      rush_hour         -> congestion
+      weather           -> congestion
+      public_event      -> congestion
+      congestion        -> delay
+      weather           -> delay          (direct path, even on an empty road)
+      vehicle_condition -> delay          (forms v-structure with congestion)
+
+Its graph is our model of what causes what; its tables are learned from
+simulator runs by counting.
 
 Inference: exact with pgmpy's variable elimination; approximate with our own
 rejection sampling. Planning: risk-aware cost c * (1 + lambda * P(delay | zone, evidence)).
@@ -180,7 +185,7 @@ class RiskModel:
     def query(self, var, evidence=None):
         """Exact P(var | evidence) as {state: probability}."""
         f = self.ve.query([var], evidence=evidence or {}, show_progress=False)
-        return dict(zip(f.state_names[var], (float(x) for x in f.values)))
+        return dict(zip(f.state_names[var], (float(x) for x in f.values), strict=True))
 
     def p_delay(self, zone, evidence=None):
         ev = dict(evidence or {})
@@ -239,7 +244,7 @@ def rejection_sampling(cpts, var, evidence, n, seed=0, batch=200_000):
         accepted += int(keep.sum())
         done += m
     est = counts / counts.sum() if accepted else np.full(len(STATES[var]), np.nan)
-    return dict(zip(STATES[var], est)), accepted, time.perf_counter() - t0
+    return dict(zip(STATES[var], est, strict=True)), accepted, time.perf_counter() - t0
 
 
 # ------------------------------------------------------------------ the questions

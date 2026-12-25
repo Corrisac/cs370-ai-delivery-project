@@ -23,7 +23,7 @@ def cpt_tables(risk):
     """Long table of every learned probability, with its count, plus the true value
     where the simulator has one directly (root nodes and public_event | zone)."""
     data, rows = risk.data, []
-    truth = {"weather": dict(zip(STATES["weather"], P_WEATHER)),
+    truth = {"weather": dict(zip(STATES["weather"], P_WEATHER, strict=True)),
              "rush_hour": {"yes": P_RUSH, "no": 1 - P_RUSH},
              "vehicle_condition": {"worn": P_WORN, "good": 1 - P_WORN}}
     for node in ORDER:
@@ -32,7 +32,7 @@ def cpt_tables(risk):
         table = risk.cpts[node]
         for col, combo in enumerate(combos):
             mask = np.ones(len(data), dtype=bool)
-            for p, v in zip(parents, combo):
+            for p, v in zip(parents, combo, strict=True):
                 mask &= data[p].to_numpy() == v
             n_parent = int(mask.sum())
             for k, state in enumerate(STATES[node]):
@@ -41,7 +41,7 @@ def cpt_tables(risk):
                     true = truth[node][state]
                 elif node == "public_event":
                     true = P_EVENT[combo[0]] if state == "yes" else 1 - P_EVENT[combo[0]]
-                rows.append(dict(node=node, parents=", ".join(f"{p}={v}" for p, v in zip(parents, combo)) or "-",
+                rows.append(dict(node=node, parents=", ".join(f"{p}={v}" for p, v in zip(parents, combo, strict=True)) or "-",
                                  state=state, p=float(table[k, col]), parent_count=n_parent,
                                  count=int((mask & (data[node].to_numpy() == state)).sum()), true_p=true))
     return pd.DataFrame(rows)
@@ -89,7 +89,7 @@ def scenario_risks(risk):
 
 
 def leg_cost(planner, path):
-    return sum(dict(planner.moves_from(a))[b] for a, b in zip(path, path[1:]))
+    return sum(dict(planner.moves_from(a))[b] for a, b in zip(path, path[1:], strict=False))
 
 
 def route_change(risk):

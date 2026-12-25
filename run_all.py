@@ -20,7 +20,6 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 
 from members import STAMP
@@ -35,7 +34,7 @@ from delivery import task1 as T1
 from delivery.rival import RivalGame, play_game
 from delivery import task2 as T2
 from delivery import task3 as T3
-from delivery.risk import RiskModel, STATES as BN_STATES, PARENTS as BN_PARENTS, zone_of
+from delivery.risk import RiskModel, STATES as BN_STATES, PARENTS as BN_PARENTS
 from delivery import task4 as T4
 from delivery.control import ControlTower
 
